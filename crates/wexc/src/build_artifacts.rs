@@ -233,7 +233,7 @@ fn write_build_artifacts_transactionally(
             &staging_dir,
             &mut staged,
             &artifacts.report.outputs.html,
-            emit_build_html_document(artifacts),
+            profile_html_artifact(profile, emit_build_html_document(artifacts)),
             "HTML",
         )?;
         if write_target.writes_sitemap() {
@@ -249,7 +249,7 @@ fn write_build_artifacts_transactionally(
             &staging_dir,
             &mut staged,
             &artifacts.report.outputs.css,
-            emit_css(&artifacts.css),
+            profile_css_artifact(profile, emit_css(&artifacts.css)),
             "CSS",
         )?;
         stage_profile_artifact(
@@ -340,6 +340,78 @@ fn write_build_artifacts_transactionally(
             Err(err)
         }
     }
+}
+
+// Quality-lint function: profile_html_artifact.
+fn profile_html_artifact(profile: BuildProfile, html: String) -> String {
+    match profile {
+        BuildProfile::Dev => html,
+        BuildProfile::Production => minify_html(&html),
+    }
+}
+
+// Quality-lint function: profile_css_artifact.
+fn profile_css_artifact(profile: BuildProfile, css: String) -> String {
+    match profile {
+        BuildProfile::Dev => css,
+        BuildProfile::Production => minify_css(&css),
+    }
+}
+
+// Quality-lint function: minify_html.
+fn minify_html(html: &str) -> String {
+    let mut minified = String::new();
+    let mut pending_space = false;
+    for ch in html.chars() {
+        if ch.is_whitespace() {
+            pending_space = true;
+            continue;
+        }
+        if pending_space && should_keep_html_space(minified.chars().last(), ch) {
+            minified.push(' ');
+        }
+        minified.push(ch);
+        pending_space = false;
+    }
+    minified
+}
+
+// Quality-lint function: minify_css.
+fn minify_css(css: &str) -> String {
+    let mut minified = String::new();
+    let mut pending_space = false;
+    for ch in css.chars() {
+        if ch.is_whitespace() {
+            pending_space = true;
+            continue;
+        }
+        if pending_space && should_keep_css_space(minified.chars().last(), ch) {
+            minified.push(' ');
+        }
+        minified.push(ch);
+        pending_space = false;
+    }
+    minified.replace(";}", "}")
+}
+
+// Quality-lint function: should_keep_html_space.
+fn should_keep_html_space(previous: Option<char>, next: char) -> bool {
+    previous.is_some_and(|previous| {
+        previous != '>'
+            && previous != '<'
+            && next != '>'
+            && next != '<'
+            && !previous.is_whitespace()
+            && !next.is_whitespace()
+    })
+}
+
+// Quality-lint function: should_keep_css_space.
+fn should_keep_css_space(previous: Option<char>, next: char) -> bool {
+    previous.is_some_and(|previous| {
+        (previous.is_ascii_alphanumeric() || previous == '-' || previous == '_')
+            && (next.is_ascii_alphanumeric() || next == '-' || next == '_')
+    })
 }
 
 // Quality-lint function: apply_build_profile_outputs.

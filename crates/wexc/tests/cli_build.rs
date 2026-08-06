@@ -187,6 +187,13 @@ fn build_command_production_profile_writes_only_public_runtime_artifacts() {
     assert!(report.contains(r#""runtime_adapter_compact":"ProductCard.runtimec.json""#));
     assert!(report.contains(r#""browser_host_adapter":"ProductCard.host.js""#));
 
+    let html = fs::read_to_string(out_dir.join("ProductCard.html")).expect("production html");
+    let css = fs::read_to_string(out_dir.join("ProductCard.css")).expect("production css");
+    assert!(!html.contains('\n'));
+    assert!(!css.contains('\n'));
+    assert!(!css.contains(" {\n"));
+    assert!(css.contains(".productCard{"));
+
     let verify = Command::new(env!("CARGO_BIN_EXE_wexc"))
         .arg("verify")
         .arg("--strict")
