@@ -1,0 +1,10 @@
+{
+  "site": "https://example.com",
+  "routing": {
+    "mode": "file-system",
+    "convention": "solidstart",
+    "routesDir": "routes",
+    "routeExtensions": ["wex"],
+    "indexNames": ["index", "_index"]
+  }
+}

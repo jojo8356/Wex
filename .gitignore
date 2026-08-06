@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+_bmad-output/
+.agents/
+_bmad/config.user.toml
+.cache/
+.playwright/
+playwright-report/
+test-results/

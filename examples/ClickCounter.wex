@@ -1,0 +1,30 @@
+state ClickCounter count: Int
+
+type CounterActions = {
+  increment: function(Int): Int uses state
+}
+
+client component ClickCounter(count: Int) {
+  view {
+    section(class: "counter") {
+      h1() {
+        text("Click counter")
+      }
+
+      p(aria-label: "Current count") {
+        text(count)
+      }
+
+      button(onClick: event => count += 1, aria-label: "Increment count") {
+        text("Increment")
+      }
+    }
+  }
+
+  style scoped {
+    counter {
+      display: grid;
+      gap: token(space.2);
+    }
+  }
+}

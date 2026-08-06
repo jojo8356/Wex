@@ -1,0 +1,16 @@
+import "./shared-types.wex"
+
+client component ImportedProductCard(product: Product, cart: CartActions) {
+  view {
+    article() {
+      button(onClick: event => cart.add(product.id), aria-label: "Ajouter") {
+        text(product.name)
+      }
+    }
+  }
+  style scoped {
+    importedCard {
+      display: grid;
+    }
+  }
+}

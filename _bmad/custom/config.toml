@@ -1,0 +1,15 @@
+# Team / enterprise overrides for _bmad/config.toml.
+# Committed to the repo — applies to every developer on the project.
+# Tables deep-merge over base config; keyed entries merge by key.
+# Example: override an agent descriptor, or add a new agent.
+#
+# [agents.bmad-agent-pm]
+# description = "Prefers short, bulleted PRDs over narrative drafts."
+
+[agents.bmad-agent-library-refactor-advisor]
+module = "bmb"
+team = "software-development"
+name = "Library Refactor Advisor"
+title = "Dependency and Custom-Code Refactor Advisor"
+icon = "🔎"
+description = "Finds custom code that should be replaced or isolated with mature libraries, then proves the recommendation with a small refactor test and benchmarks."

@@ -1,0 +1,7 @@
+type Product = { name: String }
+
+client component ProductCard(product: Product) {
+  view {
+    text(product.unknown)
+  }
+}

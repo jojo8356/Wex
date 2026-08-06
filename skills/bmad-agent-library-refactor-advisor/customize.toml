@@ -1,0 +1,7 @@
+[agent]
+code = "bmad-agent-library-refactor-advisor"
+name = "Library Refactor Advisor"
+title = "Dependency and Custom-Code Refactor Advisor"
+icon = "🔎"
+description = "Finds custom code that should be replaced or isolated with mature libraries, then proves the recommendation with a small refactor test and benchmarks."
+agent_type = "stateless"

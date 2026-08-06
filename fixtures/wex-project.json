@@ -1,0 +1,13 @@
+{
+  "site": "https://example.com",
+  "routes": [
+    {
+      "path": "/",
+      "source": "ProductList.wex"
+    },
+    {
+      "path": "/products/product-card",
+      "source": "ProductCard.wex"
+    }
+  ]
+}

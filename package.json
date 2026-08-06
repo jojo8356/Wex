@@ -1,0 +1,13 @@
+{
+  "name": "wex",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "benchmark:browser:setup": "playwright install chromium",
+    "benchmark:browser:wex": "node _bmad-output/benchmark-runs/lazy-host-adapter-loading-2026-08-06/harness/collect-browser-metrics.mjs --runs 2"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.0"
+  }
+}

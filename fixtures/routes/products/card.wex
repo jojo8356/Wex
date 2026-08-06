@@ -1,0 +1,60 @@
+type Product = { id: ProductId name: String imageUrl: Url description: Option<String> stock: Int }
+
+seo ProductCard {
+  title: "ProductCard - Wex"
+  description: "Page produit prerendered avec SEO statique Wex."
+  canonical: "https://wex.dev/products/product-card"
+  lang: "fr"
+  image: "https://wex.dev/og/product-card.png"
+  sitemap: "/sitemap-index.xml"
+}
+
+client component ProductCard(product: Product, cart: CartActions) {
+  view {
+    article(
+      class: tw([ "product-card grid gap-3" "opacity-50" when product.stock == 0 ]),
+      data-product-id: product.id,
+      style: { display: grid; gap: token(space.2); }
+    ) {
+      img(src: product.imageUrl, alt: "Photo")
+      div(aria-label: "Infos") {
+        text(product.name)
+      }
+      if product.stock == 0 {
+        button(disabled: true) {
+          text("Indisponible")
+        }
+      } else {
+        button(onClick: event => cart.add(product.id)) {
+          text("Ajouter")
+        }
+      }
+      match product.description {
+        Some(description) {
+          text(description)
+        }
+        None {
+          fragment {
+          }
+        }
+      }
+    }
+  }
+
+  style scoped {
+    productCard {
+      display: grid;
+      gap: token(space.2);
+    }
+
+    buyButton:disabled {
+      opacity: .5;
+    }
+
+    @media screen {
+      productCard {
+        display: flex;
+      }
+    }
+  }
+}

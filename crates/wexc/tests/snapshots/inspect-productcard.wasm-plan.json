@@ -1,0 +1,1 @@
+{"component_name":"ProductCard","crate_name":"productcard_runtime","cargo_toml_bytes":228,"lib_rs_bytes":995,"handlers":[{"event_name":"onClick","entrypoint":"ProductCard_onClick_n1","payload_type":"Event","effect":"storage","render_node_id":8}],"keyed_lists":[]}

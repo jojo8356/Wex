@@ -1,0 +1,27 @@
+type Product = {
+  id: ProductId
+  name: String
+}
+
+type CartActions = {
+}
+
+client component ProductCard(product: Product, cart: CartActions) {
+  view {
+    article() {
+      button(onClick: event => cart.add(product.id), aria-label: "Ajouter product") {
+        text(product.name)
+      }
+    }
+  }
+}
+
+client component MiniCard(product: Product, cart: CartActions) {
+  view {
+    article() {
+      button(onClick: event => cart.add(product.id), aria-label: "Ajouter mini") {
+        text("Mini")
+      }
+    }
+  }
+}

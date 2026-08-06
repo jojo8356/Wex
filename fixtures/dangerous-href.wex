@@ -1,0 +1,7 @@
+client component LinkCard() {
+  view {
+    a(href: "javascript:alert(1)") {
+      text("Open")
+    }
+  }
+}

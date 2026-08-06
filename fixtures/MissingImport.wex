@@ -1,0 +1,7 @@
+import "./does-not-exist-import.wex"
+
+client component MissingImport() {
+  view {
+    text("x")
+  }
+}

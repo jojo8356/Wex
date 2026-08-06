@@ -1,0 +1,15 @@
+type Product = { id: ProductId name: String }
+
+state ProductList products: Array<Product>
+
+fixture ProductList products { id: "about-1" name: "About Wex" }
+
+client component ProductList(products: Array<Product>) {
+  view {
+    for product in products key product.id {
+      article() {
+        text(product.name)
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+client component IconButton() {
+  view {
+    button() {
+      icon(name: "cart") {
+      }
+    }
+  }
+}
