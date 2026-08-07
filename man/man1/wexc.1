@@ -1,0 +1,332 @@
+.TH WEXC 1 "August 2026" "Wex 0.1.0" "Wex Manual"
+.SH NAME
+wexc \- Wex compiler, project builder, verifier, local server, package runner, and benchmark tool
+.SH SYNOPSIS
+.SY wexc
+.B build
+.B --out
+.I dir
+.RB [ --profile
+.IR dev | production ]
+.RB [ --component
+.IR name ]
+.RB [ --site
+.IR absolute-url ]
+.RB [ --max-initial-bytes
+.IR n ]
+.RB [ --max-critical-css-bytes
+.IR n ]
+.RB [ --max-wasm-bytes
+.IR n ]
+.RB [ --max-host-boundary-calls
+.IR n ]
+.I file.wex
+.YS
+.SY wexc
+.B build-project
+.B --config
+.I wex-project.json
+.B --out
+.I dir
+.YS
+.SY wexc
+.B verify
+.RB [ --strict ]
+.I dist-dir
+.YS
+.SY wexc
+.B serve
+.RB [ --dir
+.IR dist-dir ]
+.RB [ --host
+.IR host ]
+.RB [ --port
+.IR port ]
+.YS
+.SY wexc
+.B inspect
+.B --emit
+.I kind
+.RB [ --component
+.IR name ]
+.I file.wex
+.YS
+.SY wexc
+.B init
+.RB [ --name
+.IR name ]
+.YS
+.SY wexc
+.B add
+.RB [ --dev ]
+.I package@version
+.YS
+.SY wexc
+.B install
+.RB [ --frozen-lockfile ]
+.YS
+.SY wexc
+.B run
+.RI [ script ]
+.RB [ --
+.IR args... ]
+.YS
+.SY wexc
+.B quality-lint
+.B --root
+.I dir
+.RB [ --rust-comments
+.IR ratchet | strict | off ]
+.YS
+.SY wexc
+.B benchmark-plan
+.B --out
+.I file
+.YS
+.SY wexc
+.B benchmark-run
+.B --out
+.I file
+.RB [ --max-initial-transfer-bytes
+.IR n ]
+.RB [ --max-js-bytes
+.IR n ]
+.RB [ --max-host-adapter-js-bytes
+.IR n ]
+.RB [ --max-host-boundary-calls
+.IR n ]
+.RB [ --max-patch-ops
+.IR n ]
+.RB [ --max-initial-requests
+.IR n ]
+.RB [ --max-deferred-interactivity-bytes
+.IR n ]
+.I dist-dir
+.YS
+.SY wexc
+.B benchmark-harness
+.B --out
+.I dir
+.RB [ --with-baselines ]
+.RB [ --with-framework-baselines ]
+.RB [ --with-runner-script ]
+.I dist-dir
+.YS
+.SY wexc
+.B benchmark-browser-verify
+.RB [ options ]
+.I browser-run.json
+.YS
+.SH DESCRIPTION
+.B wexc
+compiles Wex source files into static HTML, CSS, Wasm, runtime reports, and optional browser adapter artifacts.
+The core language target is HTML plus CSS for markup and presentation, and Wasm-first runtime behavior for interactivity.
+JavaScript is not a core implementation dependency; generated JavaScript is limited to browser host adapter boundaries where current Web APIs require it.
+.P
+Production builds minify HTML and CSS automatically.
+Development builds keep readable output.
+.SH BUILD
+.B wexc build
+builds one Wex source file.
+The output directory receives the public runtime artifacts, report files, and Wasm artifacts required by the selected profile.
+.P
+Example:
+.EX
+wexc build --out dist --profile production --site https://example.com fixtures/ProductCard.wex
+.EE
+.P
+The production profile writes only public runtime artifacts and minifies HTML and CSS.
+The development profile preserves audit-oriented artifacts for inspection.
+.SH BUILD-PROJECT
+.B wexc build-project
+builds a configured Wex project with route outputs.
+It is intended for multi-page sites with filesystem or explicit route configuration.
+.P
+Example:
+.EX
+wexc build-project --config wex-project.json --out dist
+.EE
+.SH VERIFY
+.B wexc verify
+checks an existing build output against the generated report.
+With
+.B --strict
+it verifies runtime boundaries, artifact paths, SEO metadata, Wasm loading contracts, and expected output files.
+.P
+Example:
+.EX
+wexc verify --strict dist
+.EE
+.SH SERVE
+.B wexc serve
+serves a built output directory over HTTP.
+This is required for Wasm testing in browsers because browser Wasm loading depends on HTTP semantics.
+.P
+Example:
+.EX
+wexc serve --dir dist --host 127.0.0.1 --port 4173
+.EE
+.SH INSPECT
+.B wexc inspect
+prints compiler pipeline artifacts to standard output.
+.I kind
+can be one of:
+.P
+.B tokens,
+.B ast,
+.B hir,
+.B name-graph,
+.B schemas,
+.B schema-boundary,
+.B typed-ir,
+.B render-ir,
+.B wex-mir,
+.B patch-plan,
+.B runtime-adapter,
+.B browser-host-adapter,
+.B html-plan,
+.B css-plan,
+.B wasm-plan,
+.B bindings,
+or
+.B report.
+.P
+Example:
+.EX
+wexc inspect --emit report --component ProductCard fixtures/ProductCard.wex
+.EE
+.SH PACKAGE COMMANDS
+.B wexc init
+creates a
+.I wex.json
+manifest with default
+.B build
+and
+.B serve
+scripts.
+.P
+.B wexc add
+adds a Wex package specification to dependencies or devDependencies and updates
+.I wex.lock.json.
+.P
+.B wexc install
+resolves the manifest into
+.I wex.lock.json.
+Use
+.B --frozen-lockfile
+in CI to reject lockfile drift.
+.P
+.B wexc run
+lists or runs scripts from
+.I wex.json.
+If the first command name matches a script, it can also be run directly as
+.B wexc
+.IR script .
+.SH QUALITY-LINT
+.B wexc quality-lint
+checks repository quality rules such as JavaScript ternary debt, generated JavaScript ternary debt, magic number debt, missing public docs, Rust item comments, and work-comment formatting.
+.P
+Example:
+.EX
+wexc quality-lint --root . --rust-comments strict
+.EE
+.SH BENCHMARKS
+.B wexc benchmark-plan
+writes the default benchmark suite description.
+.P
+.B wexc benchmark-run
+reads a built
+.I dist
+directory and writes transfer/runtime artifact metrics from the generated report and files.
+.P
+.B wexc benchmark-harness
+creates a browser harness from a built output directory.
+Use
+.B --with-baselines
+for manual HTML/CSS and minimal vanilla JavaScript baselines,
+.B --with-framework-baselines
+for React and Svelte shell baselines, and
+.B --with-runner-script
+to emit browser metric collection scripts.
+.P
+.B wexc benchmark-browser-verify
+checks collected browser run JSON against loading, transfer, request, lazy-loading, and latency budgets.
+.SH WEX LANGUAGE OVERVIEW
+Wex files can declare typed data, SEO metadata, fixtures, state, and client components.
+Views use direct HTML-like element calls, explicit control flow, typed attributes, scoped CSS, inline style blocks, and optional Tailwind-compatible class adapters.
+.P
+Example:
+.EX
+type Product = { id: ProductId name: String imageUrl: Url stock: Int }
+
+seo ProductCard {
+  title: "ProductCard - Wex"
+  description: "Static SEO page generated by Wex."
+  canonical: "https://wex.dev/products/product-card"
+  lang: "en"
+}
+
+client component ProductCard(product: Product, cart: CartActions) {
+  view {
+    article(
+      class: tw([ "product-card grid gap-3" "opacity-50" when product.stock == 0 ]),
+      data-product-id: product.id,
+      style: { display: grid; gap: token(space.2); }
+    ) {
+      if product.stock == 0 {
+        button(disabled: true) { text("Unavailable") }
+      } else {
+        button(onClick: event => cart.add(product.id)) { text("Add") }
+      }
+    }
+  }
+
+  style scoped {
+    productCard {
+      display: grid;
+      gap: token(space.2);
+    }
+  }
+}
+.EE
+.SH OUTPUTS
+Typical build outputs include:
+.P
+.B *.html
+static page document with SEO head and runtime bootstrap when needed.
+.P
+.B *.css
+critical and scoped CSS output.
+.P
+.B *.wasm
+Wasm runtime artifact for interactive behavior.
+.P
+.B *.host.js
+minimal browser host adapter where browser Web APIs require JavaScript glue.
+.P
+.B report.json
+machine-readable build report with outputs, SEO data, capability strategies, performance budgets, and runtime boundary evidence.
+.SH EXIT STATUS
+.B 0
+indicates success.
+A non-zero status indicates invalid input, failed compilation, failed verification, failed build policy, or failed server setup.
+.SH FILES
+.TP
+.I wex.json
+Project package manifest.
+.TP
+.I wex.lock.json
+Resolved package lockfile.
+.TP
+.I wex-project.json
+Project route/build configuration.
+.TP
+.I dist/
+Conventional build output directory.
+.SH SEE ALSO
+.BR cargo (1),
+.BR rustc (1),
+.BR wasm-objdump (1)
+.P
+Project documentation:
+.I docs/WEX_MANUAL.md
