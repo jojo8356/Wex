@@ -55,9 +55,9 @@ pub use ast::{
     emit_ast_json, Attribute, AttributeValue, BinaryOp, BlockShell, ClientComponentDecl,
     ComponentBody, ElementNode, Expr, FieldDecl, FixtureDecl, FixtureField, FixtureValue,
     FragmentNode, Identifier, IfNode, ImportDecl, InlineStyleBlock, Item, MatchArm, MatchNode,
-    MatchPattern, MediaRule, ParamDecl, Program, SeoDecl, SeoField, StateDecl, StyleDeclaration,
-    StyleItem, StyleRule, StyleSheet, TailwindClassItem, TailwindClassSet, TextNode, TypeAliasDecl,
-    TypeCheckArg, TypeCheckDecl, TypeDecl, TypeExpr, ViewBlock, ViewNode,
+    MatchPattern, MediaRule, PageDecl, ParamDecl, Program, SeoDecl, SeoField, StateDecl,
+    StyleDeclaration, StyleItem, StyleRule, StyleSheet, TailwindClassItem, TailwindClassSet,
+    TextNode, TypeAliasDecl, TypeCheckArg, TypeCheckDecl, TypeDecl, TypeExpr, ViewBlock, ViewNode,
 };
 pub use benchmark::{
     emit_benchmark_run_json, emit_benchmark_suite_json, plan_default_benchmark_suite,

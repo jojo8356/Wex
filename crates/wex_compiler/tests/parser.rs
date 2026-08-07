@@ -134,6 +134,51 @@ fn parses_client_component_shell_with_optional_style_scoped() {
     assert!(component.body.style_scoped.is_some());
 }
 
+// Test scenario: parses_page_with_internal_state_and_optional_element_parens.
+#[test]
+// Test helper: parses_page_with_internal_state_and_optional_element_parens.
+fn parses_page_with_internal_state_and_optional_element_parens() {
+    let source = SourceFile::new(
+        "ClickCounter.wex",
+        "page ClickCounter { state count: Int = 0 view { h1 { text(\"Click counter\") } button(onClick: event => count += 1) { text(\"Increment\") } text(count) } }",
+    );
+    let program = parse_source(&source).expect("page should parse");
+
+    assert_eq!(program.items.len(), 1);
+    let Item::Page(page) = &program.items[0] else {
+        panic!("expected page declaration");
+    };
+
+    assert_eq!(page.name.name, "ClickCounter");
+    assert_eq!(page.states.len(), 1);
+    assert_eq!(page.states[0].component.name, "ClickCounter");
+    assert_eq!(page.states[0].target.name, "count");
+    assert_eq!(page.states[0].type_expr.display_name(), "Int");
+    let ViewNode::Element(heading) = &page.body.view.nodes[0] else {
+        panic!("expected heading element");
+    };
+    assert_eq!(heading.tag.name, "h1");
+    assert!(heading.attributes.is_empty());
+
+    let json = emit_ast_json(&program);
+    assert!(json.contains(r#""kind":"page","name":"ClickCounter""#));
+    assert!(json.contains(r#""states":[{"target":"count","type_name":"Int"}]"#));
+}
+
+// Test scenario: rejects_more_than_one_page_per_file.
+#[test]
+// Test helper: rejects_more_than_one_page_per_file.
+fn rejects_more_than_one_page_per_file() {
+    let source = SourceFile::new(
+        "two-pages.wex",
+        "page Home { view { text(\"Home\") } } page About { view { text(\"About\") } }",
+    );
+    let diagnostic = parse_source(&source).expect_err("two pages must fail");
+
+    assert_eq!(diagnostic.code, DiagnosticCode::ExpectedToken);
+    assert!(diagnostic.message.contains("at most one `page`"));
+}
+
 // Test scenario: parses_fixture_decl.
 #[test]
 // Test helper: parses_fixture_decl.
@@ -238,11 +283,11 @@ fn parses_state_decl() {
 fn parses_state_assignment_handler_and_declared_state_action_type() {
     let source = SourceFile::new(
         "ClickCounter.wex",
-        "state ClickCounter count: Int type CounterActions = { increment: function(Int): Int uses state } client component ClickCounter(count: Int, actions: CounterActions) { view { button(onClick: event => count = count + 1) { text(\"Increment\") } text(count) } }",
+        "type CounterActions = { increment: function(Int): Int uses state } page ClickCounter { state count: Int = 0 view { button(onClick: event => count = count + 1) { text(\"Increment\") } text(count) } }",
     );
     let program = parse_source(&source).expect("program should parse");
 
-    let Item::Type(actions) = &program.items[1] else {
+    let Item::Type(actions) = &program.items[0] else {
         panic!("expected actions type");
     };
     assert_eq!(actions.fields[0].name.name, "increment");
@@ -251,10 +296,10 @@ fn parses_state_assignment_handler_and_declared_state_action_type() {
         "function(Int): Int uses state"
     );
 
-    let Item::ClientComponent(component) = &program.items[2] else {
-        panic!("expected component");
+    let Item::Page(page) = &program.items[1] else {
+        panic!("expected page");
     };
-    let ViewNode::Element(button) = &component.body.view.nodes[0] else {
+    let ViewNode::Element(button) = &page.body.view.nodes[0] else {
         panic!("expected button");
     };
     assert_eq!(button.attributes[0].name.name, "onClick");
@@ -266,13 +311,13 @@ fn parses_state_assignment_handler_and_declared_state_action_type() {
 fn parses_plus_equal_handler_as_state_assignment_sugar() {
     let source = SourceFile::new(
         "ClickCounter.wex",
-        "state ClickCounter count: Int client component ClickCounter(count: Int) { view { button(onClick: event => count += 1) { text(\"Increment\") } text(count) } }",
+        "page ClickCounter { state count: Int = 0 view { button(onClick: event => count += 1) { text(\"Increment\") } text(count) } }",
     );
     let program = parse_source(&source).expect("program should parse");
-    let Item::ClientComponent(component) = &program.items[1] else {
-        panic!("expected component");
+    let Item::Page(page) = &program.items[0] else {
+        panic!("expected page");
     };
-    let ViewNode::Element(button) = &component.body.view.nodes[0] else {
+    let ViewNode::Element(button) = &page.body.view.nodes[0] else {
         panic!("expected button");
     };
     let AttributeValue::Expr(Expr::HandlerLambda { body, .. }) = &button.attributes[0].value else {

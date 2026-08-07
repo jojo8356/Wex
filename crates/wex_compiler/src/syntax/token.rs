@@ -36,6 +36,8 @@ pub enum TokenKind {
     KeywordFixture,
     /// `state` keyword.
     KeywordState,
+    /// `page` keyword.
+    KeywordPage,
     /// `type` keyword.
     KeywordType,
     /// `client` keyword.
@@ -147,6 +149,7 @@ fn token_kind_name(kind: &TokenKind) -> &'static str {
         TokenKind::KeywordSeo => "keyword_seo",
         TokenKind::KeywordFixture => "keyword_fixture",
         TokenKind::KeywordState => "keyword_state",
+        TokenKind::KeywordPage => "keyword_page",
         TokenKind::KeywordType => "keyword_type",
         TokenKind::KeywordClient => "keyword_client",
         TokenKind::KeywordComponent => "keyword_component",

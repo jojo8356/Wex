@@ -2,8 +2,8 @@ use crate::{
     ast::{
         Attribute, AttributeValue, BinaryOp, ClientComponentDecl, ComponentBody, ElementNode, Expr,
         FieldDecl, ForNode, FragmentNode, Identifier, IfNode, ImportDecl, InlineStyleBlock, Item,
-        MatchArm, MatchNode, MatchPattern, MediaRule, ParamDecl, Program, SeoDecl, SeoField,
-        StateDecl, StyleDeclaration, StyleItem, StyleRule, StyleSheet, TailwindClassItem,
+        MatchArm, MatchNode, MatchPattern, MediaRule, PageDecl, ParamDecl, Program, SeoDecl,
+        SeoField, StateDecl, StyleDeclaration, StyleItem, StyleRule, StyleSheet, TailwindClassItem,
         TailwindClassSet, TextNode, TypeAliasDecl, TypeCheckArg, TypeCheckDecl, TypeDecl, TypeExpr,
         ViewBlock, ViewNode,
     },
@@ -44,6 +44,7 @@ impl<'a> Parser<'a> {
     fn parse_program(&mut self) -> Result<Program, Diagnostic> {
         let start = self.current_span().start;
         let mut items = Vec::new();
+        let mut page_count = 0;
 
         while !self.is_at_end() {
             let item = match self.current_kind() {
@@ -54,6 +55,17 @@ impl<'a> Parser<'a> {
                 Some(TokenKind::KeywordType) => Item::Type(self.parse_type_decl()?),
                 Some(TokenKind::KeywordClient) => {
                     Item::ClientComponent(self.parse_client_component_decl()?)
+                }
+                Some(TokenKind::KeywordPage) => {
+                    page_count += 1;
+                    if page_count > 1 {
+                        return Err(Diagnostic::expected_token(
+                            self.current_span(),
+                            "at most one `page` declaration per file",
+                            "Program grammar",
+                        ));
+                    }
+                    Item::Page(self.parse_page_decl()?)
                 }
                 _ => {
                     return Err(Diagnostic::expected_token(
@@ -282,6 +294,99 @@ impl<'a> Parser<'a> {
         })
     }
 
+    // Parses a route-level `page` declaration.
+    fn parse_page_decl(&mut self) -> Result<PageDecl, Diagnostic> {
+        let start = self.expect(TokenKind::KeywordPage, "`page`")?.span.start;
+        let name = self.parse_identifier("page name")?;
+        let body_start = self.expect(TokenKind::LeftBrace, "`{`")?.span.start;
+        let mut states = Vec::new();
+        while self.check(TokenKind::KeywordState) {
+            states.push(self.parse_page_state_decl(&name)?);
+        }
+        if !self.check(TokenKind::KeywordView) {
+            return Err(Diagnostic::missing_view_block(SourceSpan::new(
+                self.source.id(),
+                body_start,
+                self.current_span().end,
+            )));
+        }
+        self.advance();
+        let view = self.parse_view_block()?;
+        let style_scoped = if self.check(TokenKind::KeywordStyle) {
+            self.advance();
+            self.expect(TokenKind::KeywordScoped, "`scoped`")?;
+            Some(self.parse_style_sheet()?)
+        } else {
+            None
+        };
+        let end = self.expect(TokenKind::RightBrace, "`}`")?.span.end;
+
+        Ok(PageDecl {
+            name,
+            states,
+            body: ComponentBody {
+                view,
+                style_scoped,
+                span: SourceSpan::new(self.source.id(), body_start, end),
+            },
+            span: SourceSpan::new(self.source.id(), start, end),
+        })
+    }
+
+    // Parses state declared inside a page body.
+    fn parse_page_state_decl(&mut self, page_name: &Identifier) -> Result<StateDecl, Diagnostic> {
+        let start = self.expect(TokenKind::KeywordState, "`state`")?.span.start;
+        let target = self.parse_identifier("state target name")?;
+        self.expect(TokenKind::Colon, "`:`")?;
+        let type_expr = self.parse_type_expr()?;
+        let mut end = type_expr.span.end;
+        if self.check(TokenKind::Equal) {
+            self.advance();
+            end = self.skip_state_initializer();
+        }
+        if self.check(TokenKind::Semicolon) {
+            end = self.advance().span.end;
+        }
+
+        Ok(StateDecl {
+            component: page_name.clone(),
+            target,
+            type_expr,
+            span: SourceSpan::new(self.source.id(), start, end),
+        })
+    }
+
+    // Skips a page-state initializer until the next body item boundary.
+    fn skip_state_initializer(&mut self) -> usize {
+        let mut end = self.previous_end();
+        let mut depth = 0_i32;
+        while !self.is_at_end() {
+            if depth == 0
+                && (self.check(TokenKind::Semicolon)
+                    || self.check(TokenKind::KeywordState)
+                    || self.check(TokenKind::KeywordView)
+                    || self.check(TokenKind::KeywordStyle)
+                    || self.check(TokenKind::RightBrace))
+            {
+                break;
+            }
+            match self.current_kind() {
+                Some(TokenKind::LeftBrace | TokenKind::LeftParen | TokenKind::LeftBracket) => {
+                    depth += 1;
+                }
+                Some(TokenKind::RightBrace | TokenKind::RightParen | TokenKind::RightBracket) => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                _ => {}
+            }
+            end = self.advance().span.end;
+        }
+        end
+    }
+
     // Parses component parameter declarations.
     fn parse_params(&mut self) -> Result<Vec<ParamDecl>, Diagnostic> {
         let mut params = Vec::new();
@@ -382,9 +487,14 @@ impl<'a> Parser<'a> {
     fn parse_element_node(&mut self) -> Result<ElementNode, Diagnostic> {
         let tag = self.parse_identifier("HTML tag")?;
         let start = tag.span.start;
-        self.expect(TokenKind::LeftParen, "`(`")?;
-        let attributes = self.parse_attributes()?;
-        self.expect(TokenKind::RightParen, "`)`")?;
+        let attributes = if self.check(TokenKind::LeftParen) {
+            self.advance();
+            let attributes = self.parse_attributes()?;
+            self.expect(TokenKind::RightParen, "`)`")?;
+            attributes
+        } else {
+            Vec::new()
+        };
 
         let (children, end) = if self.check(TokenKind::LeftBrace) {
             let block = self.parse_view_block()?;

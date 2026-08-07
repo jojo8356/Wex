@@ -201,7 +201,15 @@ When a command name matches a script in `wex.json`, `wexc <script>` runs that sc
 
 ## Language Basics
 
-A Wex file can declare types, SEO metadata, fixtures, state, and client components.
+A Wex file can declare types, SEO metadata, fixtures, one route-level `page`, and reusable `client component` blocks.
+
+Rule for pages:
+
+- use `page Name { ... }` for the main thing displayed by a route;
+- a file can contain at most one `page`;
+- `state`, future `actions`, and future `Event[] events` blocks belong inside `page` or component bodies;
+- new code should not declare state or actions at top level;
+- `client component` is for reusable interactive pieces inside pages, not for the page entry itself.
 
 ```wex
 type Product = {
@@ -315,9 +323,9 @@ Use `for item in items key item.id` for dynamic list output.
 ```wex
 type Product = { id: ProductId name: String }
 
-state ProductList products: Array<Product>
+page ProductList {
+  state products: Array<Product> = []
 
-client component ProductList(products: Array<Product>) {
   view {
     for product in products key product.id {
       article() {
@@ -332,16 +340,20 @@ The `key` expression gives Wex a stable identity for each row. The runtime can t
 
 ## State and Actions
 
-State is declared explicitly:
+State is declared inside the page or component that owns it:
 
 ```wex
-state ClickCounter count: Int
+page ClickCounter {
+  state count: Int = 0
+}
 ```
 
 Handlers can assign state directly:
 
 ```wex
-client component ClickCounter(count: Int) {
+page ClickCounter {
+  state count: Int = 0
+
   view {
     button(onClick: event => count = count + 1) {
       text("Increment")
@@ -359,13 +371,57 @@ button(onClick: event => count += 1) {
 }
 ```
 
-Actions can also be declared as typed function fields:
+The target event-block syntax is:
 
 ```wex
-type CounterActions = {
-  increment: function(Int): Int uses state
+page ClickCounter {
+  state count: Int = 0
+
+  Event[] events {
+    btn.clicker: count += 1
+  }
+
+  view {
+    h1 { text("Click counter") }
+
+    button(id: "clicker", onClick: events.btn.clicker) {
+      text("Increment")
+    }
+
+    text(count)
+  }
 }
 ```
+
+Event blocks are intended to make handlers reusable, inspectable, and importable without turning handlers into JavaScript strings. Future files can expose events beside the page:
+
+```text
+ClickCounter.wex
+ClickCounter.events.wex
+```
+
+Example import target:
+
+```wex
+import "./ClickCounter.events.wex"
+```
+
+The target action syntax follows the same ownership rule: actions belong inside the owning page or component. Top-level actions are not allowed in the language model.
+
+```wex
+page ClickCounter {
+  state count: Int = 0
+
+  actions CounterActions {
+    increment(value: Int): Int uses state {
+      count += value
+      return count
+    }
+  }
+}
+```
+
+This action block is a documented target. The currently implemented direct handler path is `onClick: event => count += 1`.
 
 State updates compile toward Wasm-owned behavior and DOM patch plans. Data changes should patch the DOM, not reload the page.
 
@@ -613,7 +669,10 @@ seo ProductCard {
   sitemap: "/sitemap-index.xml"
 }
 
-client component ProductCard(product: Product, cart: CartActions) {
+page ProductCard {
+  state product: Product
+  state cart: CartActions
+
   view {
     article(
       class: tw([ "product-card grid gap-3" "opacity-50" when product.stock == 0 ]),

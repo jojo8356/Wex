@@ -16,6 +16,7 @@ pub enum Item {
     State(StateDecl),
     Type(TypeDecl),
     ClientComponent(ClientComponentDecl),
+    Page(PageDecl),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +72,15 @@ pub struct StateDecl {
     pub component: Identifier,
     pub target: Identifier,
     pub type_expr: TypeExpr,
+    pub span: SourceSpan,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// Page declaration used for the primary route-level component in a file.
+pub struct PageDecl {
+    pub name: Identifier,
+    pub states: Vec<StateDecl>,
+    pub body: ComponentBody,
     pub span: SourceSpan,
 }
 
@@ -604,6 +614,39 @@ fn emit_item_json(json: &mut String, item: &Item) {
             }
             json.push(']');
             if let Some(style_scoped) = &component.body.style_scoped {
+                comma(json);
+                emit_style_sheet_json(json, style_scoped);
+            }
+        }
+        Item::Page(page) => {
+            field_str(json, "kind", "page");
+            comma(json);
+            field_str(json, "name", &page.name.name);
+            comma(json);
+            json.push_str(r#""states":["#);
+            for (index, state) in page.states.iter().enumerate() {
+                if index > 0 {
+                    comma(json);
+                }
+                json.push('{');
+                field_str(json, "target", &state.target.name);
+                comma(json);
+                field_str(json, "type_name", &state.type_expr.display_name());
+                json.push('}');
+            }
+            json.push(']');
+            comma(json);
+            field_bool(json, "has_style_scoped", page.body.style_scoped.is_some());
+            comma(json);
+            json.push_str(r#""view_nodes":["#);
+            for (index, node) in page.body.view.nodes.iter().enumerate() {
+                if index > 0 {
+                    comma(json);
+                }
+                emit_view_node_json(json, node);
+            }
+            json.push(']');
+            if let Some(style_scoped) = &page.body.style_scoped {
                 comma(json);
                 emit_style_sheet_json(json, style_scoped);
             }

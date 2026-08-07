@@ -146,15 +146,20 @@ fn validate_fixtures(
             .iter()
             .find(|component| component.name == fixture.component)
             .ok_or_else(|| Diagnostic::unknown_prop(fixture.span, &fixture.component))?;
-        let target = component
+        let target_type = component
             .params
             .iter()
             .find(|param| param.name == fixture.target)
+            .and_then(|param| param.type_name.as_deref())
+            .or_else(|| {
+                hir.states
+                    .iter()
+                    .find(|state| {
+                        state.component == fixture.component && state.target == fixture.target
+                    })
+                    .map(|state| state.type_name.as_str())
+            })
             .ok_or_else(|| Diagnostic::unknown_prop(fixture.span, &fixture.target))?;
-        let target_type = target
-            .type_name
-            .as_deref()
-            .ok_or_else(|| Diagnostic::unknown_type(fixture.span, &fixture.target))?;
         let item_type = array_inner_type(target_type).unwrap_or(target_type);
         validate_fixture_object_fields(
             &fixture.fields,

@@ -410,6 +410,25 @@ pub fn lower_program_to_hir(program: &Program) -> HirProgram {
                     span: component.span,
                 });
             }
+            Item::Page(page) => {
+                for state in &page.states {
+                    states.push(HirStateDecl {
+                        component: page.name.name.clone(),
+                        target: state.target.name.clone(),
+                        type_name: state.type_expr.display_name(),
+                        span: state.span,
+                    });
+                }
+                let view = lower_view_block_to_fragment(&page.body.view);
+                components.push(HirComponent {
+                    name: page.name.name.clone(),
+                    params: Vec::new(),
+                    handlers: collect_handler_facts(&view),
+                    view: HirViewNode::Fragment(view),
+                    style_scoped: page.body.style_scoped.clone(),
+                    span: page.span,
+                });
+            }
         }
     }
 

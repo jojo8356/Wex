@@ -179,7 +179,7 @@ fn product_list_patch_plan() -> wex_compiler::PatchPlan {
 fn click_counter_patch_plan() -> wex_compiler::PatchPlan {
     let source = SourceFile::new(
         "ClickCounter.wex",
-        "state ClickCounter count: Int client component ClickCounter(count: Int) { view { button(onClick: event => count = count + 1) { text(\"Increment\") } text(count) } }",
+        "page ClickCounter { state count: Int = 0 view { button(onClick: event => count = count + 1) { text(\"Increment\") } text(count) } }",
     );
     let program = parse_source(&source).expect("parse");
     let checked = check_program(&program).expect("check");

@@ -3,6 +3,11 @@ use wex_compiler::{
     parse_source, DiagnosticCode, SourceFile, DIAGNOSTIC_SCHEMA_VERSION,
 };
 
+// Test helper: CLICK_COUNTER_PAGE.
+const CLICK_COUNTER_PAGE: &str = "page ClickCounter { state count: Int = 0 view { button(onClick: event => count = count + 1) { text(\"Increment\") } text(count) } }";
+// Test helper: CLICK_COUNTER_PLUS_EQUAL_PAGE.
+const CLICK_COUNTER_PLUS_EQUAL_PAGE: &str = "page ClickCounter { state count: Int = 0 view { button(onClick: event => count += 1) { text(\"Increment\") } text(count) } }";
+
 // Test scenario: accepts_declared_field_access_with_checked_type_and_span.
 #[test]
 // Test helper: accepts_declared_field_access_with_checked_type_and_span.
@@ -739,10 +744,7 @@ fn accepts_onclick_lambda_as_storage_handler() {
 #[test]
 // Test helper: accepts_onclick_state_assignment_without_action_object.
 fn accepts_onclick_state_assignment_without_action_object() {
-    let source = SourceFile::new(
-        "counter.wex",
-        "state ClickCounter count: Int client component ClickCounter(count: Int) { view { button(onClick: event => count = count + 1) { text(\"Increment\") } text(count) } }",
-    );
+    let source = SourceFile::new("counter.wex", CLICK_COUNTER_PAGE);
     let program = parse_source(&source).expect("parse");
     let checked = check_program(&program).expect("check");
 
@@ -758,10 +760,7 @@ fn accepts_onclick_state_assignment_without_action_object() {
 #[test]
 // Test helper: accepts_onclick_plus_equal_state_assignment.
 fn accepts_onclick_plus_equal_state_assignment() {
-    let source = SourceFile::new(
-        "counter.wex",
-        "state ClickCounter count: Int client component ClickCounter(count: Int) { view { button(onClick: event => count += 1) { text(\"Increment\") } text(count) } }",
-    );
+    let source = SourceFile::new("counter.wex", CLICK_COUNTER_PLUS_EQUAL_PAGE);
     let program = parse_source(&source).expect("parse");
     let checked = check_program(&program).expect("check");
 

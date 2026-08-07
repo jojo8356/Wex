@@ -196,6 +196,7 @@ fn keyword_kind(text: &str) -> Option<TokenKind> {
         "seo" => TokenKind::KeywordSeo,
         "fixture" => TokenKind::KeywordFixture,
         "state" => TokenKind::KeywordState,
+        "page" => TokenKind::KeywordPage,
         "client" => TokenKind::KeywordClient,
         "component" => TokenKind::KeywordComponent,
         "view" => TokenKind::KeywordView,

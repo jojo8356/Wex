@@ -33,20 +33,31 @@ match user {
 }
 ```
 
-## Component State Example
+## Page and State Example
+
+Use `page` for the primary route-level view. A source file can contain at most one `page`.
+State, future actions, and future event blocks belong inside the owning page or component body.
+New code must not declare state or actions at top level.
 
 ```wex
-client component Counter {
-  signal count: Int = 0
-  computed doubled: Int = count * 2
+page Counter {
+  state count: Int = 0
+
+  Event[] events {
+    btn.clicker: count += 1
+  }
 
   view {
-    button(onClick: event => count += 1) {
+    h1 { text("Click counter") }
+
+    button(id: "clicker", onClick: event => count += 1) {
       text("Count: {count}")
     }
   }
 }
 ```
+
+Reusable UI pieces remain `client component`; they are not the main page entry.
 
 ## HTML Requirements
 

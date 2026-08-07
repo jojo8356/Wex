@@ -252,7 +252,14 @@ to emit browser metric collection scripts.
 .B wexc benchmark-browser-verify
 checks collected browser run JSON against loading, transfer, request, lazy-loading, and latency budgets.
 .SH WEX LANGUAGE OVERVIEW
-Wex files can declare typed data, SEO metadata, fixtures, state, and client components.
+Wex files can declare typed data, SEO metadata, fixtures, one route-level page, and reusable client components.
+Use
+.B page
+for the primary thing displayed by a route.
+Use
+.B client component
+for reusable pieces inside a page.
+State and future action/event blocks belong inside pages or components, not as new top-level language style.
 Views use direct HTML-like element calls, explicit control flow, typed attributes, scoped CSS, inline style blocks, and optional Tailwind-compatible class adapters.
 .P
 Example:
@@ -266,7 +273,10 @@ seo ProductCard {
   lang: "en"
 }
 
-client component ProductCard(product: Product, cart: CartActions) {
+page ProductCard {
+  state product: Product
+  state cart: CartActions
+
   view {
     article(
       class: tw([ "product-card grid gap-3" "opacity-50" when product.stock == 0 ]),
