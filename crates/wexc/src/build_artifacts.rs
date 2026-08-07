@@ -3,6 +3,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use lightningcss::{
+    printer::PrinterOptions,
+    stylesheet::{MinifyOptions, ParserOptions, StyleSheet},
+};
+use minify_html::Cfg;
 use wex_compiler::{
     build_wasm_plan, check_program, emit_bindings_json, emit_browser_host_adapter_js, emit_css,
     emit_deferred_css, emit_html_document_with_assets, emit_patch_buffer_compact_json,
@@ -360,24 +365,38 @@ fn profile_css_artifact(profile: BuildProfile, css: String) -> String {
 
 // Quality-lint function: minify_html.
 fn minify_html(html: &str) -> String {
-    let mut minified = String::new();
-    let mut pending_space = false;
-    for ch in html.chars() {
-        if ch.is_whitespace() {
-            pending_space = true;
-            continue;
-        }
-        if pending_space && should_keep_html_space(minified.chars().last(), ch) {
-            minified.push(' ');
-        }
-        minified.push(ch);
-        pending_space = false;
-    }
-    minified
+    let cfg = Cfg {
+        keep_closing_tags: true,
+        keep_html_and_head_opening_tags: true,
+        minify_css: true,
+        minify_js: false,
+        preserve_brace_template_syntax: true,
+        ..Cfg::new()
+    };
+    String::from_utf8(minify_html::minify(html.as_bytes(), &cfg))
+        .unwrap_or_else(|_| html.to_string())
 }
 
 // Quality-lint function: minify_css.
 fn minify_css(css: &str) -> String {
+    minify_css_with_lightning(css).unwrap_or_else(|| minify_css_lossless_whitespace(css))
+}
+
+// Quality-lint function: minify_css_with_lightning.
+fn minify_css_with_lightning(css: &str) -> Option<String> {
+    let mut stylesheet = StyleSheet::parse(css, ParserOptions::default()).ok()?;
+    stylesheet.minify(MinifyOptions::default()).ok()?;
+    stylesheet
+        .to_css(PrinterOptions {
+            minify: true,
+            ..PrinterOptions::default()
+        })
+        .ok()
+        .map(|result| result.code)
+}
+
+// Quality-lint function: minify_css_lossless_whitespace.
+fn minify_css_lossless_whitespace(css: &str) -> String {
     let mut minified = String::new();
     let mut pending_space = false;
     for ch in css.chars() {
@@ -392,18 +411,6 @@ fn minify_css(css: &str) -> String {
         pending_space = false;
     }
     minified.replace(";}", "}")
-}
-
-// Quality-lint function: should_keep_html_space.
-fn should_keep_html_space(previous: Option<char>, next: char) -> bool {
-    previous.is_some_and(|previous| {
-        previous != '>'
-            && previous != '<'
-            && next != '>'
-            && next != '<'
-            && !previous.is_whitespace()
-            && !next.is_whitespace()
-    })
 }
 
 // Quality-lint function: should_keep_css_space.

@@ -622,25 +622,45 @@ fn require_static_seo_head(report: &Value, html: &str) -> Result<(), String> {
     let social_preview_static =
         bool_at_path(report, "report.json", &["seo", "social_preview_static"])?;
 
-    for required in [
-        "<!doctype html>",
-        "<html",
-        "<head>",
-        r#"<meta charset="utf-8">"#,
-        r#"<meta name="viewport" content="width=device-width, initial-scale=1">"#,
-        "</head><body>",
-    ] {
+    for required in ["<!doctype html>", "<html", "<head>", "</head><body>"] {
         if !html.contains(required) {
             return Err(format!(
                 "Wex verify failed: html artifact is missing static SEO head marker `{required}`."
             ));
         }
     }
+    if !html_has_tag_with_attrs(html, "meta", &[("charset", "utf-8")]) {
+        return Err(
+            "Wex verify failed: html artifact is missing static SEO head marker `meta charset`."
+                .to_string(),
+        );
+    }
+    if !html_has_tag_with_attrs(
+        html,
+        "meta",
+        &[
+            ("name", "viewport"),
+            ("content", "width=device-width, initial-scale=1"),
+        ],
+    ) && !html_has_tag_with_attrs(
+        html,
+        "meta",
+        &[
+            ("name", "viewport"),
+            ("content", "width=device-width,initial-scale=1"),
+        ],
+    ) {
+        return Err(
+            "Wex verify failed: html artifact is missing static SEO head marker `meta viewport`."
+                .to_string(),
+        );
+    }
 
-    if !html.contains(&format!(
-        r#"<html lang="{}">"#,
-        escape_html_attr_for_verify(&lang)
-    )) {
+    if !html_has_tag_with_attrs(
+        html,
+        "html",
+        &[("lang", &escape_html_attr_for_verify(&lang))],
+    ) {
         return Err("Wex verify failed: html artifact SEO lang does not match report.".to_string());
     }
     if !html.contains(&format!(
@@ -651,10 +671,14 @@ fn require_static_seo_head(report: &Value, html: &str) -> Result<(), String> {
             "Wex verify failed: html artifact SEO title does not match report.".to_string(),
         );
     }
-    if !html.contains(&format!(
-        r#"<link rel="sitemap" href="{}">"#,
-        escape_html_attr_for_verify(&sitemap)
-    )) {
+    if !html_has_tag_with_attrs(
+        html,
+        "link",
+        &[
+            ("rel", "sitemap"),
+            ("href", &escape_html_attr_for_verify(&sitemap)),
+        ],
+    ) {
         return Err(
             "Wex verify failed: html artifact SEO sitemap link does not match report.".to_string(),
         );
@@ -667,16 +691,24 @@ fn require_static_seo_head(report: &Value, html: &str) -> Result<(), String> {
                     .to_string(),
             );
         }
-        if !html.contains(&format!(
-            r#"<meta property="og:title" content="{}">"#,
-            escape_html_attr_for_verify(&title)
-        )) {
+        if !html_has_tag_with_attrs(
+            html,
+            "meta",
+            &[
+                ("property", "og:title"),
+                ("content", &escape_html_attr_for_verify(&title)),
+            ],
+        ) {
             return Err(
                 "Wex verify failed: html artifact Open Graph title does not match report."
                     .to_string(),
             );
         }
-        if !html.contains(r#"<meta property="og:type" content="website">"#) {
+        if !html_has_tag_with_attrs(
+            html,
+            "meta",
+            &[("property", "og:type"), ("content", "website")],
+        ) {
             return Err(
                 "Wex verify failed: html artifact Open Graph type is missing or unsupported."
                     .to_string(),
@@ -687,10 +719,14 @@ fn require_static_seo_head(report: &Value, html: &str) -> Result<(), String> {
     if let Some(description) =
         optional_string_at_path(report, "report.json", &["seo", "description"])?
     {
-        if !html.contains(&format!(
-            r#"<meta name="description" content="{}">"#,
-            escape_html_attr_for_verify(&description)
-        )) {
+        if !html_has_tag_with_attrs(
+            html,
+            "meta",
+            &[
+                ("name", "description"),
+                ("content", &escape_html_attr_for_verify(&description)),
+            ],
+        ) {
             return Err(
                 "Wex verify failed: html artifact SEO description does not match report."
                     .to_string(),
@@ -699,10 +735,14 @@ fn require_static_seo_head(report: &Value, html: &str) -> Result<(), String> {
     }
     if let Some(canonical) = optional_string_at_path(report, "report.json", &["seo", "canonical"])?
     {
-        if !html.contains(&format!(
-            r#"<link rel="canonical" href="{}">"#,
-            escape_html_attr_for_verify(&canonical)
-        )) {
+        if !html_has_tag_with_attrs(
+            html,
+            "link",
+            &[
+                ("rel", "canonical"),
+                ("href", &escape_html_attr_for_verify(&canonical)),
+            ],
+        ) {
             return Err(
                 "Wex verify failed: html artifact SEO canonical does not match report.".to_string(),
             );
@@ -710,10 +750,14 @@ fn require_static_seo_head(report: &Value, html: &str) -> Result<(), String> {
     }
     if let Some(image) = optional_string_at_path(report, "report.json", &["seo", "image"])? {
         require_absolute_canonical_url("social preview image", &image)?;
-        if !html.contains(&format!(
-            r#"<meta property="og:image" content="{}">"#,
-            escape_html_attr_for_verify(&image)
-        )) {
+        if !html_has_tag_with_attrs(
+            html,
+            "meta",
+            &[
+                ("property", "og:image"),
+                ("content", &escape_html_attr_for_verify(&image)),
+            ],
+        ) {
             return Err(
                 "Wex verify failed: html artifact Open Graph image does not match report."
                     .to_string(),
@@ -721,6 +765,43 @@ fn require_static_seo_head(report: &Value, html: &str) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+// Quality-lint function: html_has_tag_with_attrs.
+fn html_has_tag_with_attrs(html: &str, tag: &str, attrs: &[(&str, &str)]) -> bool {
+    let marker = format!("<{tag}");
+    let mut remaining = html;
+    while let Some(start) = remaining.find(&marker) {
+        let after_start = &remaining[start + marker.len()..];
+        let Some(end) = after_start.find('>') else {
+            return false;
+        };
+        let tag_text = &after_start[..end];
+        if attrs
+            .iter()
+            .all(|(name, value)| html_tag_text_has_attr(tag_text, name, value))
+        {
+            return true;
+        }
+        remaining = &after_start[end..];
+    }
+    false
+}
+
+// Quality-lint function: html_tag_text_has_attr.
+fn html_tag_text_has_attr(tag_text: &str, name: &str, value: &str) -> bool {
+    tag_text.contains(&format!(r#"{name}="{value}""#))
+        || tag_text.contains(&format!("{name}='{value}'"))
+        || (html_attr_value_can_be_unquoted(value) && tag_text.contains(&format!("{name}={value}")))
+}
+
+// Quality-lint function: html_attr_value_can_be_unquoted.
+fn html_attr_value_can_be_unquoted(value: &str) -> bool {
+    !value.is_empty()
+        && value.chars().all(|ch| {
+            ch.is_ascii_alphanumeric()
+                || matches!(ch, ':' | '/' | '.' | '-' | '_' | '#' | '?' | '&' | '=')
+        })
 }
 
 // Quality-lint function: require_sitemap_output.
