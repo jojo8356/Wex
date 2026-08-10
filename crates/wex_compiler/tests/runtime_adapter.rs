@@ -16,7 +16,17 @@ fn product_card_runtime_adapter_declares_lazy_wasm_lifecycle() {
     assert_eq!(plan.strategy, "rust_wasm_host_adapter");
     assert!(!plan.core_js_required);
     assert_eq!(plan.wasm_loading, "defer_until_interactive");
-    assert_eq!(plan.trigger_events, ["pointerdown", "focusin", "click"]);
+    assert_eq!(
+        plan.trigger_events,
+        [
+            "pointerdown",
+            "focusin",
+            "click",
+            "input",
+            "change",
+            "submit"
+        ]
+    );
     assert_eq!(
         plan.readiness_contract,
         "wasm_ready_before_handler_dispatch"
@@ -67,7 +77,9 @@ fn runtime_adapter_json_is_machine_readable() {
 
     assert!(json.contains(r#""schema_version":"wex.runtime-adapter.v1""#));
     assert!(json.contains(r#""core_js_required":false"#));
-    assert!(json.contains(r#""trigger_events":["pointerdown","focusin","click"]"#));
+    assert!(json.contains(
+        r#""trigger_events":["pointerdown","focusin","click","input","change","submit"]"#
+    ));
     assert!(json.contains(r#""readiness_contract":"wasm_ready_before_handler_dispatch""#));
     assert!(json.contains(r#""phases":["attach_listeners","ensure_wasm_ready","dispatch_handler","apply_patch_batch","cleanup_listeners"]"#));
     assert!(json.contains(r#""dom_handle_policies":[{"#));
@@ -182,6 +194,33 @@ fn interactive_keyed_runtime_adapter_declares_row_input_dispatch_binding() {
     assert!(compact.contains("product-42\\t<article>Real Product</article>\\nproduct-43\\t<article>Second Product</article>"));
 }
 
+// Test scenario: oninput_runtime_adapter_maps_to_dom_input_event.
+#[test]
+// Test helper: oninput_runtime_adapter_maps_to_dom_input_event.
+fn oninput_runtime_adapter_maps_to_dom_input_event() {
+    let plan = input_counter_runtime_adapter_plan();
+
+    assert_eq!(plan.component_name, "InputCounter");
+    assert_eq!(plan.listener_bindings.len(), 1);
+    assert_eq!(plan.listener_bindings[0].event, "input");
+    assert!(plan.listener_bindings[0]
+        .trigger_events
+        .iter()
+        .any(|event| event == "input"));
+    assert_eq!(plan.dispatch_bindings.len(), 1);
+    assert_eq!(plan.dispatch_bindings[0].event, "input");
+    assert_eq!(
+        plan.dispatch_bindings[0].patch_host_binding,
+        "dom.apply_patch_batch"
+    );
+
+    let json = emit_runtime_adapter_json(&plan);
+    let compact = emit_runtime_adapter_compact_json(&plan);
+    assert!(json.contains(r#""event":"input""#));
+    assert!(compact.contains(r#""input""#));
+    assert!(compact.contains("InputCounter_onInput_"));
+}
+
 // Test helper: product_card_runtime_adapter_plan.
 fn product_card_runtime_adapter_plan() -> wex_compiler::RuntimeAdapterPlan {
     let source = SourceFile::new(
@@ -280,6 +319,24 @@ fn interactive_keyed_runtime_adapter_plan() -> wex_compiler::RuntimeAdapterPlan 
         ],
         readiness_contract: "wasm_ready_before_handler_dispatch".to_string(),
     };
+    plan_runtime_adapter(&bindings, &patch, &wasm_loading)
+}
+
+// Test helper: input_counter_runtime_adapter_plan.
+fn input_counter_runtime_adapter_plan() -> wex_compiler::RuntimeAdapterPlan {
+    let source = SourceFile::new(
+        "InputCounter.wex",
+        "page InputCounter { state count: Int = 0 view { input(onInput: event => count += 1, aria-label: \"Filter\") text(count) } }",
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    let component = &render.components[0];
+    let mir = plan_wex_mir(component).expect("wex mir");
+    let patch = plan_patch_from_wex_mir(&mir);
+    let wasm = plan_wasm(component).expect("wasm");
+    let wasm_loading = plan_wasm_loading_manifest(&wasm);
+    let bindings = plan_bindings(component, &wasm).expect("bindings");
     plan_runtime_adapter(&bindings, &patch, &wasm_loading)
 }
 

@@ -49,8 +49,8 @@ use wex_compiler::{
     emit_tokens_json, emit_typed_ir_json, emit_wasm_plan_json, emit_wex_mir_json, lex_source,
     lower_checked_program_to_typed_ir, lower_program_to_hir,
     lower_program_to_render_ir_with_typed_ir, parse_source, plan_bindings,
-    plan_browser_host_adapter, plan_css, plan_html, plan_patch_from_wex_mir, plan_report,
-    plan_runtime_adapter, plan_schema_boundary, plan_static_wasm_from_wex_mir,
+    plan_browser_host_adapter_with_patch, plan_css, plan_html, plan_patch_from_wex_mir,
+    plan_report, plan_runtime_adapter, plan_schema_boundary, plan_static_wasm_from_wex_mir,
     plan_static_wasm_loading_manifest, plan_tailwind, plan_wasm, plan_wasm_loading_manifest,
     plan_wex_mir, split_interactivity, validate_critical_css_budget,
     validate_host_boundary_call_budget, validate_initial_transfer_budget,
@@ -575,7 +575,7 @@ fn inspect_component_plans(
     let bindings = plan_bindings(component, &wasm)
         .map_err(|err| format!("Binding planning failed: {}", err.message))?;
     let runtime_adapter = plan_runtime_adapter(&bindings, &patch, &wasm_loading);
-    let browser_host_adapter = plan_browser_host_adapter(&runtime_adapter);
+    let browser_host_adapter = plan_browser_host_adapter_with_patch(&runtime_adapter, &patch);
     let tailwind = plan_tailwind(component)
         .map_err(|err| format!("Tailwind planning failed: {}", err.message))?;
     let interactivity = split_interactivity(component);
@@ -730,7 +730,8 @@ fn parse_build_args(args: &[String]) -> Result<BuildArgs, String> {
 }
 
 // Quality-lint function: parse_build_profile.
-fn parse_build_profile(value: &str) -> Result<BuildProfile, String> {
+/// Parses the CLI build profile flag used by build commands.
+pub(crate) fn parse_build_profile(value: &str) -> Result<BuildProfile, String> {
     match value {
         "dev" => Ok(BuildProfile::Dev),
         "production" | "prod" => Ok(BuildProfile::Production),

@@ -40,6 +40,10 @@ pub struct WexMirHandler {
 pub struct WexMirStateMutation {
     /// State binding name.
     pub state_name: String,
+    /// State type display.
+    pub state_type: String,
+    /// Assigned value expression display.
+    pub value_expr: String,
     /// Text node updated from the handler result.
     pub text_node_id: Option<NodeId>,
 }
@@ -197,6 +201,10 @@ pub fn emit_wex_mir_json(mir: &WexMirComponent) -> String {
                 json.push_str(r#""state_mutation":{"#);
                 field_str(&mut json, "state_name", &mutation.state_name);
                 comma(&mut json);
+                field_str(&mut json, "state_type", &mutation.state_type);
+                comma(&mut json);
+                field_str(&mut json, "value_expr", &mutation.value_expr);
+                comma(&mut json);
                 match mutation.text_node_id {
                     Some(node_id) => field_u32(&mut json, "text_node_id", node_id.0),
                     None => json.push_str(r#""text_node_id":null"#),
@@ -305,6 +313,8 @@ fn wex_mir_handler(
             .as_ref()
             .map(|state_name| WexMirStateMutation {
                 state_name: state_name.clone(),
+                state_type: handler.state_mutation_type.clone().unwrap_or_default(),
+                value_expr: handler.state_mutation_value.clone().unwrap_or_default(),
                 text_node_id: find_text_node_for_state(root, state_name),
             }),
         ownership: "ComponentInstance".to_string(),
@@ -409,7 +419,8 @@ fn wex_mir_block(id: u32, handler: &WexMirHandler) -> WexMirBasicBlock {
 fn collect_event_handler_nodes(node: &RenderNode) -> Vec<&RenderNode> {
     let mut nodes = Vec::new();
     if node.attrs.iter().any(|attr| {
-        attr.name == "onClick" && matches!(attr.value, CheckedAttributeValue::EventHandler)
+        is_event_handler_attribute(&attr.name)
+            && matches!(attr.value, CheckedAttributeValue::EventHandler)
     }) {
         nodes.push(node);
     }
@@ -419,6 +430,11 @@ fn collect_event_handler_nodes(node: &RenderNode) -> Vec<&RenderNode> {
     }
 
     nodes
+}
+
+// Identifies DOM event attributes that own runtime handlers.
+fn is_event_handler_attribute(name: &str) -> bool {
+    matches!(name, "onClick" | "onInput" | "onChange" | "onSubmit")
 }
 
 // Collects repeated render nodes with stable keys.

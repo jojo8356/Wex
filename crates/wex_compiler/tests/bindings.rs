@@ -22,6 +22,25 @@ fn product_card_lists_click_bindings() {
     assert!(names.contains(&"component.unmount"));
 }
 
+// Test scenario: input_counter_lists_input_event_binding.
+#[test]
+// Test helper: input_counter_lists_input_event_binding.
+fn input_counter_lists_input_event_binding() {
+    let plan = input_counter_binding_plan();
+    let input = plan
+        .bindings
+        .iter()
+        .find(|binding| binding.name == "input.event")
+        .expect("input event binding");
+
+    assert_eq!(input.browser_surface, "Event");
+    assert!(input.wasm_entrypoint.starts_with("InputCounter_onInput_"));
+    assert!(plan
+        .bindings
+        .iter()
+        .any(|binding| binding.name == "listener.attach"));
+}
+
 // Test scenario: every_binding_references_node_entrypoint_and_ownership.
 #[test]
 // Test helper: every_binding_references_node_entrypoint_and_ownership.
@@ -150,6 +169,19 @@ fn product_card_binding_plan() -> wex_compiler::BindingPlan {
     let source = SourceFile::new(
         "ProductCard.wex",
         include_str!("../../../fixtures/ProductCard.wex"),
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    let wasm = plan_wasm(&render.components[0]).expect("wasm plan");
+    plan_bindings(&render.components[0], &wasm).expect("binding plan")
+}
+
+// Test helper: input_counter_binding_plan.
+fn input_counter_binding_plan() -> wex_compiler::BindingPlan {
+    let source = SourceFile::new(
+        "InputCounter.wex",
+        "page InputCounter { state count: Int = 0 view { input(onInput: event => count += 1, aria-label: \"Filter\") text(count) } }",
     );
     let program = parse_source(&source).expect("parse");
     let checked = check_program(&program).expect("check");

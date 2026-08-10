@@ -15,7 +15,17 @@ fn product_card_wasm_loading_manifest_defers_wasm() {
     assert_eq!(manifest.instantiate, "instantiateStreaming");
     assert_eq!(manifest.mime, "application/wasm");
     assert_eq!(manifest.fallback, "array_buffer_instantiate");
-    assert_eq!(manifest.trigger_events, ["pointerdown", "focusin", "click"]);
+    assert_eq!(
+        manifest.trigger_events,
+        [
+            "pointerdown",
+            "focusin",
+            "click",
+            "input",
+            "change",
+            "submit"
+        ]
+    );
     assert_eq!(
         manifest.readiness_contract,
         "wasm_ready_before_handler_dispatch"
@@ -35,7 +45,9 @@ fn wasm_loading_manifest_json_is_machine_readable() {
     assert!(json.contains(r#""mime":"application/wasm""#));
     assert!(json.contains(r#""fallback":"array_buffer_instantiate""#));
     assert!(json.contains(r#""blocks_first_render":false"#));
-    assert!(json.contains(r#""trigger_events":["pointerdown","focusin","click"]"#));
+    assert!(json.contains(
+        r#""trigger_events":["pointerdown","focusin","click","input","change","submit"]"#
+    ));
     assert!(json.contains(r#""readiness_contract":"wasm_ready_before_handler_dispatch""#));
 }
 

@@ -771,6 +771,48 @@ fn accepts_onclick_plus_equal_state_assignment() {
     );
 }
 
+// Test scenario: accepts_oninput_state_handler_contract.
+#[test]
+// Test helper: accepts_oninput_state_handler_contract.
+fn accepts_oninput_state_handler_contract() {
+    let source = SourceFile::new(
+        "input-counter.wex",
+        "page InputCounter { state count: Int = 0 view { input(onInput: event => count += 1, aria-label: \"Filter\") text(count) } }",
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+
+    assert_eq!(checked.components[0].handlers.len(), 1);
+    assert_eq!(checked.components[0].handlers[0].event_name, "onInput");
+    assert_eq!(checked.components[0].handlers[0].effect, "state");
+    assert_eq!(
+        checked.components[0].handlers[0].state_mutation.as_deref(),
+        Some("count")
+    );
+}
+
+// Test scenario: accepts_event_target_value_string_state_assignment.
+#[test]
+// Test helper: accepts_event_target_value_string_state_assignment.
+fn accepts_event_target_value_string_state_assignment() {
+    let source = SourceFile::new(
+        "input-value.wex",
+        "page SearchBox { state query: String = \"\" view { input(onInput: event => query = event.target.value, aria-label: \"Search\") text(query) } }",
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+
+    let handler = &checked.components[0].handlers[0];
+    assert_eq!(handler.event_name, "onInput");
+    assert_eq!(handler.effect, "state");
+    assert_eq!(handler.state_mutation.as_deref(), Some("query"));
+    assert_eq!(handler.state_mutation_type.as_deref(), Some("String"));
+    assert_eq!(
+        handler.state_mutation_value.as_deref(),
+        Some("event.target.value")
+    );
+}
+
 // Test scenario: accepts_declared_state_action_function_type.
 #[test]
 // Test helper: accepts_declared_state_action_function_type.

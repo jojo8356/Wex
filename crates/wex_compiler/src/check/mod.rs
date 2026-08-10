@@ -44,6 +44,8 @@ pub struct HandlerBinding {
     pub payload_type: String,
     pub effect: String,
     pub state_mutation: Option<String>,
+    pub state_mutation_type: Option<String>,
+    pub state_mutation_value: Option<String>,
     pub span: SourceSpan,
 }
 
@@ -609,11 +611,11 @@ impl ExprChecker<'_> {
             return Ok(());
         }
 
-        if name == "onClick" {
+        if is_event_handler_attribute(name) {
             let AttributeValue::Expr(expr) = value else {
-                return Err(Diagnostic::handler_must_be_lambda(value.span(), "onClick"));
+                return Err(Diagnostic::handler_must_be_lambda(value.span(), name));
             };
-            self.check_handler("onClick", expr)?;
+            self.check_handler(name, expr)?;
             return Ok(());
         }
 
@@ -707,11 +709,17 @@ impl ExprChecker<'_> {
             self.scope.remove(&param.name);
         }
 
+        let state_mutation = state_mutation_for_expr(body);
+        let state_mutation_type = state_mutation
+            .as_ref()
+            .and_then(|state_name| self.scope.get(state_name).cloned());
         self.handlers.push(HandlerBinding {
             event_name: event_name.to_string(),
             payload_type: "Event".to_string(),
             effect,
-            state_mutation: state_mutation_for_expr(body),
+            state_mutation,
+            state_mutation_type,
+            state_mutation_value: state_mutation_value_for_expr(body),
             span: *span,
         });
         Ok(())
@@ -902,6 +910,55 @@ fn state_mutation_for_expr(expr: &Expr) -> Option<String> {
         },
         _ => None,
     }
+}
+
+// Extracts the assigned value expression display for state mutation handlers.
+fn state_mutation_value_for_expr(expr: &Expr) -> Option<String> {
+    match expr {
+        Expr::Assignment { value, .. } => Some(expr_to_display(value)),
+        _ => None,
+    }
+}
+
+// Converts handler expressions into a stable source-like display.
+fn expr_to_display(expr: &Expr) -> String {
+    match expr {
+        Expr::Identifier(identifier) => identifier.name.clone(),
+        Expr::FieldAccess { base, field, .. } => {
+            format!("{}.{}", expr_to_display(base), field.name)
+        }
+        Expr::StringLiteral { value, .. } => value.clone(),
+        Expr::IntLiteral { value, .. } => value.to_string(),
+        Expr::BoolLiteral { value, .. } => value.to_string(),
+        Expr::Call { callee, .. } => format!("{}(...)", expr_to_display(callee)),
+        Expr::Assignment { target, value, .. } => {
+            format!("{} = {}", expr_to_display(target), expr_to_display(value))
+        }
+        Expr::Binary {
+            left, op, right, ..
+        } => format!(
+            "{} {} {}",
+            expr_to_display(left),
+            binary_op_to_display(op),
+            expr_to_display(right)
+        ),
+        Expr::HandlerLambda { .. } => "event => ...".to_string(),
+    }
+}
+
+// Converts binary operators into source-like display text.
+fn binary_op_to_display(op: &crate::ast::BinaryOp) -> &'static str {
+    match op {
+        crate::ast::BinaryOp::EqualEqual => "==",
+        crate::ast::BinaryOp::Plus => "+",
+        crate::ast::BinaryOp::Less => "<",
+        crate::ast::BinaryOp::Greater => ">",
+    }
+}
+
+// Identifies DOM event attributes accepted by the Wex runtime boundary.
+fn is_event_handler_attribute(name: &str) -> bool {
+    matches!(name, "onClick" | "onInput" | "onChange" | "onSubmit")
 }
 
 // Preserves pre-declared effect inference for legacy fixture examples.

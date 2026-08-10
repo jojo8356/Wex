@@ -46,6 +46,22 @@ fn state_assignment_patch_plan_sets_bound_text_from_handler_result() {
     assert!(compact.contains(r#""$handler_result""#));
 }
 
+// Test scenario: event_value_string_state_patch_uses_event_value_placeholder.
+#[test]
+// Test helper: event_value_string_state_patch_uses_event_value_placeholder.
+fn event_value_string_state_patch_uses_event_value_placeholder() {
+    let patch = search_box_patch_plan();
+
+    assert_eq!(patch.buffers.len(), 1);
+    assert_eq!(patch.buffers[0].ops.len(), 1);
+    assert_eq!(patch.buffers[0].ops[0].op, "set_text");
+    assert_eq!(patch.buffers[0].ops[0].name, "textContent");
+    assert_eq!(patch.buffers[0].ops[0].value, "$event_value");
+
+    let compact = emit_patch_buffer_compact_json(&patch);
+    assert!(compact.contains(r#""$event_value""#));
+}
+
 // Test scenario: patch_plan_json_is_machine_readable.
 #[test]
 // Test helper: patch_plan_json_is_machine_readable.
@@ -180,6 +196,19 @@ fn click_counter_patch_plan() -> wex_compiler::PatchPlan {
     let source = SourceFile::new(
         "ClickCounter.wex",
         "page ClickCounter { state count: Int = 0 view { button(onClick: event => count = count + 1) { text(\"Increment\") } text(count) } }",
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    let mir = plan_wex_mir(&render.components[0]).expect("wex mir");
+    plan_patch_from_wex_mir(&mir)
+}
+
+// Test helper: search_box_patch_plan.
+fn search_box_patch_plan() -> wex_compiler::PatchPlan {
+    let source = SourceFile::new(
+        "SearchBox.wex",
+        "page SearchBox { state query: String = \"\" view { input(onInput: event => query = event.target.value, aria-label: \"Search\") text(query) } }",
     );
     let program = parse_source(&source).expect("parse");
     let checked = check_program(&program).expect("check");

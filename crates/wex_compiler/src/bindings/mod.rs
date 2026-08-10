@@ -93,7 +93,7 @@ pub fn plan_bindings(
         };
 
         bindings.push(binding_need(
-            "click.event",
+            event_binding_name(&handler.event_name),
             "Event",
             node.node_id,
             &handler.entrypoint,
@@ -221,7 +221,8 @@ fn plan_dom_handles(
 fn collect_event_handler_nodes(node: &RenderNode) -> Vec<&RenderNode> {
     let mut nodes = Vec::new();
     if node.attrs.iter().any(|attr| {
-        attr.name == "onClick" && matches!(attr.value, CheckedAttributeValue::EventHandler)
+        is_event_handler_attribute(&attr.name)
+            && matches!(attr.value, CheckedAttributeValue::EventHandler)
     }) {
         nodes.push(node);
     }
@@ -231,6 +232,21 @@ fn collect_event_handler_nodes(node: &RenderNode) -> Vec<&RenderNode> {
     }
 
     nodes
+}
+
+// Identifies DOM event attributes that require listener bindings.
+fn is_event_handler_attribute(name: &str) -> bool {
+    matches!(name, "onClick" | "onInput" | "onChange" | "onSubmit")
+}
+
+// Converts Wex event handler names into explicit binding capability names.
+fn event_binding_name(event_name: &str) -> &'static str {
+    match event_name {
+        "onInput" => "input.event",
+        "onChange" => "change.event",
+        "onSubmit" => "submit.event",
+        _ => "click.event",
+    }
 }
 
 // Builds a binding record with the standard component ownership policy.
@@ -257,11 +273,15 @@ fn is_allowlisted(name: &str) -> bool {
     matches!(
         name,
         "click.event"
+            | "input.event"
+            | "change.event"
+            | "submit.event"
             | "listener.attach"
             | "listener.detach"
             | "dom.handle"
             | "component.unmount"
             | "dom.apply_patch_batch"
+            | "dom.apply_keyed_list_patch"
     )
 }
 

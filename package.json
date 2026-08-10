@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "benchmark:browser:setup": "playwright install chromium",
-    "benchmark:browser:wex": "node _bmad-output/benchmark-runs/lazy-host-adapter-loading-2026-08-06/harness/collect-browser-metrics.mjs --runs 2"
+    "benchmark:browser:wex": "node _bmad-output/benchmark-runs/lazy-host-adapter-loading-2026-08-06/harness/collect-browser-metrics.mjs --runs 2",
+    "benchmark:official": "node benchmarks/official/run-official-benchmarks.mjs"
   },
   "devDependencies": {
     "playwright": "^1.55.0"

@@ -10,8 +10,10 @@ use super::artifact_path::validate_artifact_output;
 #[derive(Debug)]
 // Quality-lint struct: StagedFile.
 pub(super) struct StagedFile {
-    relative_path: String,
-    staged_path: PathBuf,
+    /// Final relative path used when publishing the staged file.
+    pub(super) relative_path: String,
+    /// Temporary file path inside the staging directory.
+    pub(super) staged_path: PathBuf,
 }
 
 #[derive(Debug)]
@@ -72,6 +74,28 @@ pub(super) fn stage_text_file(
     staged: &mut Vec<StagedFile>,
     relative_path: &str,
     contents: String,
+    label: &str,
+) -> Result<(), String> {
+    validate_artifact_output(relative_path, label)?;
+    let path = staging_dir.join(relative_path);
+    create_parent_dir(&path, || {
+        format!("Cannot create staged {label} output directory")
+    })?;
+    fs::write(&path, contents).map_err(|err| format!("Cannot stage {label} output: {err}"))?;
+    staged.push(StagedFile {
+        relative_path: relative_path.to_string(),
+        staged_path: path,
+    });
+    Ok(())
+}
+
+// Quality-lint function: stage_binary_file.
+/// Stages a binary artifact for later atomic publication.
+pub(super) fn stage_binary_file(
+    staging_dir: &Path,
+    staged: &mut Vec<StagedFile>,
+    relative_path: &str,
+    contents: &[u8],
     label: &str,
 ) -> Result<(), String> {
     validate_artifact_output(relative_path, label)?;

@@ -1,0 +1,15 @@
+page InputCounter {
+  state count: Int = 0
+
+  view {
+    main {
+      h1 { text("Input counter") }
+
+      input(onInput: event => count += 1, aria-label: "Filter")
+
+      p(aria-label: "Current input count") {
+        text(count)
+      }
+    }
+  }
+}

@@ -40,6 +40,9 @@ pub fn plan_wasm_loading_manifest(plan: &WasmPlan) -> WasmLoadingManifest {
             "pointerdown".to_string(),
             "focusin".to_string(),
             "click".to_string(),
+            "input".to_string(),
+            "change".to_string(),
+            "submit".to_string(),
         ],
         readiness_contract: "wasm_ready_before_handler_dispatch".to_string(),
     }

@@ -158,6 +158,27 @@ fn wasm_plan_can_be_built_from_wex_mir() {
     assert_eq!(wasm_from_mir.crate_name, "productcard_runtime");
 }
 
+// Test scenario: oninput_wex_mir_uses_input_event_handler.
+#[test]
+// Test helper: oninput_wex_mir_uses_input_event_handler.
+fn oninput_wex_mir_uses_input_event_handler() {
+    let mir = input_counter_wex_mir();
+
+    assert_eq!(mir.component_name, "InputCounter");
+    assert_eq!(mir.handlers.len(), 1);
+    assert_eq!(mir.handlers[0].event_name, "onInput");
+    assert_eq!(mir.handlers[0].payload_type, "Event");
+    assert_eq!(mir.handlers[0].effect, "state");
+    assert_eq!(
+        mir.handlers[0]
+            .state_mutation
+            .as_ref()
+            .map(|mutation| mutation.state_name.as_str()),
+        Some("count")
+    );
+    assert_eq!(mir.blocks[0].owner_handler, "onInput");
+}
+
 // Test helper: product_card_wex_mir.
 fn product_card_wex_mir() -> wex_compiler::WexMirComponent {
     let component = product_card_render_component();
@@ -186,4 +207,16 @@ fn product_card_render_component() -> wex_compiler::RenderComponent {
     let checked = check_program(&program).expect("check");
     let render = lower_program_to_render_ir(&program, &checked).expect("lower");
     render.components[0].clone()
+}
+
+// Test helper: input_counter_wex_mir.
+fn input_counter_wex_mir() -> wex_compiler::WexMirComponent {
+    let source = SourceFile::new(
+        "InputCounter.wex",
+        "page InputCounter { state count: Int = 0 view { input(onInput: event => count += 1, aria-label: \"Filter\") text(count) } }",
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    plan_wex_mir(&render.components[0]).expect("wex mir")
 }

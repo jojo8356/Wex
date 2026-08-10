@@ -38,6 +38,10 @@ pub struct TypedHandler {
     pub effect: String,
     /// State mutated by the handler when present.
     pub state_mutation: Option<String>,
+    /// Mutated state type when present.
+    pub state_mutation_type: Option<String>,
+    /// Assigned state value expression when present.
+    pub state_mutation_value: Option<String>,
     /// Handler source span.
     pub span: SourceSpan,
 }
@@ -66,6 +70,8 @@ pub fn lower_checked_program_to_typed_ir(checked: &CheckedProgram) -> TypedProgr
                         payload_type: handler.payload_type.clone(),
                         effect: handler.effect.clone(),
                         state_mutation: handler.state_mutation.clone(),
+                        state_mutation_type: handler.state_mutation_type.clone(),
+                        state_mutation_value: handler.state_mutation_value.clone(),
                         span: handler.span,
                     })
                     .collect(),
@@ -106,6 +112,14 @@ pub fn emit_typed_ir_json(program: &TypedProgram) -> String {
             if let Some(state_mutation) = &handler.state_mutation {
                 comma(&mut json);
                 field_str(&mut json, "state_mutation", state_mutation);
+            }
+            if let Some(state_mutation_type) = &handler.state_mutation_type {
+                comma(&mut json);
+                field_str(&mut json, "state_mutation_type", state_mutation_type);
+            }
+            if let Some(state_mutation_value) = &handler.state_mutation_value {
+                comma(&mut json);
+                field_str(&mut json, "state_mutation_value", state_mutation_value);
             }
             json.push('}');
         }

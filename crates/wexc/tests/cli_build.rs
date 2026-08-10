@@ -40,6 +40,7 @@ fn build_command_writes_product_card_artifacts() {
     assert!(out_dir.join("ProductCard.runtime.json").is_file());
     assert!(out_dir.join("ProductCard.runtimec.json").is_file());
     assert!(out_dir.join("ProductCard.host.js").is_file());
+    assert!(out_dir.join("ProductCard.bootstrap.js").is_file());
     assert!(out_dir.join("report.json").is_file());
     assert!(!out_dir.join(".wex-artifact-staging").exists());
     assert!(!out_dir.join(".wex-wasm-build").exists());
@@ -47,8 +48,12 @@ fn build_command_writes_product_card_artifacts() {
     let html = fs::read_to_string(out_dir.join("ProductCard.html")).expect("html");
     assert!(html.contains(r#"<link rel="stylesheet" href="./ProductCard.css">"#));
     assert!(html.contains(r#"data-wex-runtime-bootstrap="true""#));
-    assert!(html.contains(r#"import "./ProductCard.host.js";"#));
-    assert!(html.contains(r#"I("./ProductCard.wasm")"#));
+    assert!(html.contains(r#"src="./ProductCard.bootstrap.js""#));
+    assert!(html.contains(r#"data-wex-host="./ProductCard.host.js""#));
+    assert!(html.contains(r#"data-wex-wasm="./ProductCard.wasm""#));
+    assert!(html.contains(r#"data-wex-runtime="./ProductCard.runtimec.json""#));
+    assert!(html.contains(r#"data-wex-patch="./ProductCard.patchc.json""#));
+    assert!(!html.contains("await import("));
 
     let report = fs::read_to_string(out_dir.join("report.json")).expect("report");
     assert!(report.contains(r#""schema_version":"wex.report.v1""#));
@@ -93,7 +98,9 @@ fn build_command_writes_product_card_artifacts() {
     assert!(loading.contains(r#""instantiate":"instantiateStreaming""#));
     assert!(loading.contains(r#""mime":"application/wasm""#));
     assert!(loading.contains(r#""blocks_first_render":false"#));
-    assert!(loading.contains(r#""trigger_events":["pointerdown","focusin","click"]"#));
+    assert!(loading.contains(
+        r#""trigger_events":["pointerdown","focusin","click","input","change","submit"]"#
+    ));
     assert!(loading.contains(r#""readiness_contract":"wasm_ready_before_handler_dispatch""#));
 
     let runtime =
@@ -116,14 +123,19 @@ fn build_command_writes_product_card_artifacts() {
     assert!(host.contains("core_js_required: false"));
     assert!(host.contains(r#"host_module: "wex_browser_host""#));
     assert!(host.contains("globalThis.__WEX_BROWSER_HOST_ADAPTER__"));
-    assert!(host.contains("dom_apply_keyed_list_patch"));
-    assert!(host.contains("insertBefore"));
-    assert!(host.contains("replaceWith"));
-    assert!(host.contains("buffers"));
+    assert!(!host.contains("dom_apply_keyed_list_patch"));
+    assert!(!host.contains("insertBefore"));
+    assert!(!host.contains("replaceWith"));
+    assert!(host.contains("async bootstrap"));
+    assert!(host.contains("instantiateWasm"));
+    assert!(!host.contains("buffers"));
+    assert!(!host.contains("loadJson"));
+    assert!(!host.contains("runtimec.json"));
+    assert!(!host.contains("patchc.json"));
     assert!(host.contains("set_attribute"));
     assert!(
-        host.len() <= 5400,
-        "expected compact functional host adapter"
+        host.len() <= 7000,
+        "expected bounded formatted host adapter"
     );
 }
 
@@ -166,7 +178,12 @@ fn build_command_production_profile_writes_only_public_runtime_artifacts() {
     assert!(out_dir.join("ProductCard.wasm").is_file());
     assert!(out_dir.join("ProductCard.patchc.json").is_file());
     assert!(out_dir.join("ProductCard.runtimec.json").is_file());
-    assert!(out_dir.join("ProductCard.host.js").is_file());
+    assert!(out_dir.join("wex.host.js").is_file());
+    assert!(out_dir.join("wex.host.js.gz").is_file());
+    assert!(out_dir.join("wex.host.js.br").is_file());
+    assert!(out_dir.join("wex.bootstrap.js").is_file());
+    assert!(out_dir.join("wex.bootstrap.js.gz").is_file());
+    assert!(out_dir.join("wex.bootstrap.js.br").is_file());
     assert!(out_dir.join("report.json").is_file());
     assert!(out_dir.join("sitemap-index.xml").is_file());
     assert!(!out_dir.join(".wex-wasm-build").exists());
@@ -185,7 +202,7 @@ fn build_command_production_profile_writes_only_public_runtime_artifacts() {
     assert!(report.contains(r#""runtime_adapter":"""#));
     assert!(report.contains(r#""patch_buffer_compact":"ProductCard.patchc.json""#));
     assert!(report.contains(r#""runtime_adapter_compact":"ProductCard.runtimec.json""#));
-    assert!(report.contains(r#""browser_host_adapter":"ProductCard.host.js""#));
+    assert!(report.contains(r#""browser_host_adapter":"wex.host.js""#));
 
     let html = fs::read_to_string(out_dir.join("ProductCard.html")).expect("production html");
     let css = fs::read_to_string(out_dir.join("ProductCard.css")).expect("production css");

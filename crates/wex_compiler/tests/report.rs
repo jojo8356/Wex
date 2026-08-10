@@ -144,7 +144,9 @@ fn report_declares_performance_hydration_and_transfer_sizes() {
     assert!(report.contains(r#""wasm_blocks_first_render":false"#));
     assert!(report.contains(r#""wasm_instantiate_strategy":"instantiateStreaming""#));
     assert!(report.contains(r#""wasm_mime_required":"application/wasm""#));
-    assert!(report.contains(r#""wasm_lazy_trigger_events":["pointerdown","focusin","click"]"#));
+    assert!(report.contains(
+        r#""wasm_lazy_trigger_events":["pointerdown","focusin","click","input","change","submit"]"#
+    ));
     assert!(report.contains(r#""wasm_readiness_contract":"wasm_ready_before_handler_dispatch""#));
     assert!(report.contains(r#""runtime":{"#));
     assert!(report.contains(r#""event_listener_count":1"#));

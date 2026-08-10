@@ -1,0 +1,35 @@
+page CartBench {
+  state action: String = "ready"
+
+  view {
+    main {
+      h1 { text("Cart") }
+
+      div(data-line: "", data-price: "13", data-qty: "1") {
+        text("Cable ")
+        span(data-qty-text: "") { text("1") }
+      }
+
+      div(data-line: "", data-price: "26", data-qty: "1") {
+        text("Keyboard ")
+        span { text("1") }
+        button(onClick: event => action = "removed", data-action: "remove") {
+          text("Remove")
+        }
+      }
+
+      button(onClick: event => action = "increased", data-action: "increase") {
+        text("Increase cable")
+      }
+
+      p {
+        text("Total ")
+        span(data-total: "") { text("39") }
+      }
+
+      p(aria-label: "Cart action") {
+        text(action)
+      }
+    }
+  }
+}

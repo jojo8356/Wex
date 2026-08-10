@@ -172,7 +172,7 @@ fn handler_patch_buffer_ops(handler: &WexMirHandler) -> Vec<PatchBufferOpPlan> {
             op: "set_text".to_string(),
             target_node_id: text_node_id,
             name: "textContent".to_string(),
-            value: "$handler_result".to_string(),
+            value: patch_value_for_state_mutation(handler),
         }];
     }
 
@@ -182,6 +182,20 @@ fn handler_patch_buffer_ops(handler: &WexMirHandler) -> Vec<PatchBufferOpPlan> {
         name: "data-wex-patched".to_string(),
         value: "true".to_string(),
     }]
+}
+
+// Chooses the browser-host placeholder used for a state mutation text patch.
+fn patch_value_for_state_mutation(handler: &WexMirHandler) -> String {
+    let Some(mutation) = &handler.state_mutation else {
+        return "$handler_result".to_string();
+    };
+    if mutation.state_type == "String" && mutation.value_expr == "event.target.value" {
+        "$event_value".to_string()
+    } else if mutation.state_type == "String" && !mutation.value_expr.is_empty() {
+        mutation.value_expr.clone()
+    } else {
+        "$handler_result".to_string()
+    }
 }
 
 // Declares the supported keyed-list diff operation schemas.

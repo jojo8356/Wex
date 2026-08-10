@@ -985,16 +985,32 @@ fn format_dom_handle_policy_keys(keys: &[DomHandlePolicyKey]) -> String {
 
 // Quality-lint function: require_browser_host_adapter_js.
 fn require_browser_host_adapter_js(text: &str, component: &str) -> Result<(), String> {
+    for alternatives in [
+        &[
+            r#"schema_version:"wex.browser-host-adapter.v1""#,
+            r#"schemaVersion = "wex.browser-host-adapter.v1""#,
+            "schema_version: wex.browser-host-adapter.v1",
+        ][..],
+        &["core_js_required:false", "core_js_required: false"][..],
+        &[
+            r#"host_module:"wex_browser_host""#,
+            r#"hostModule = "wex_browser_host""#,
+            r#"host_module: "wex_browser_host""#,
+        ][..],
+    ] {
+        if !alternatives.iter().any(|required| text.contains(required)) {
+            return Err(format!(
+                "Wex verify failed: artifact `browser_host_adapter` is missing required marker `{}`.",
+                alternatives[0]
+            ));
+        }
+    }
+
     for required in [
-        "@wex-browser-host-adapter",
-        "schema_version: wex.browser-host-adapter.v1",
-        "core_js_required: false",
-        r#"host_module: "wex_browser_host""#,
         "listener_attach",
         "wasm_ensure_ready",
         "handler_dispatch",
         "dom_apply_patch_batch",
-        "dom_apply_keyed_list_patch",
         "listener_detach",
         "component_unmount",
         "globalThis.__WEX_BROWSER_HOST_ADAPTER__",
@@ -1006,7 +1022,10 @@ fn require_browser_host_adapter_js(text: &str, component: &str) -> Result<(), St
         }
     }
 
-    if !text.contains(&format!(r#"component_name: "{component}""#)) {
+    if !text.contains(&format!(r#"component_name:"{component}""#))
+        && !text.contains(&format!(r#"component_name: "{component}""#))
+        && !text.contains(&format!(r#"componentName = "{component}""#))
+    {
         return Err(format!(
             "Wex verify failed: artifact `browser_host_adapter` does not declare component `{component}`."
         ));

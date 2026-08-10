@@ -1,13 +1,9 @@
-state ClickCounter count: Int
+page ClickCounter {
+  state count: Int = 0
 
-type CounterActions = {
-  increment: function(Int): Int uses state
-}
-
-client component ClickCounter(count: Int) {
   view {
     section(class: "counter") {
-      h1() {
+      h1 {
         text("Click counter")
       }
 

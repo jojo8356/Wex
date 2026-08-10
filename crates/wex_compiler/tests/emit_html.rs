@@ -69,16 +69,24 @@ fn interactive_document_assets_emit_browser_runtime_bootstrap() {
         &HtmlDocumentAssets {
             stylesheet_href: Some("./ProductCard.css".to_string()),
             host_adapter_src: Some("./ProductCard.host.js".to_string()),
+            runtime_bootstrap_src: Some("./ProductCard.bootstrap.js".to_string()),
+            runtime_adapter_src: Some("./ProductCard.runtimec.json".to_string()),
+            patch_buffer_src: Some("./ProductCard.patchc.json".to_string()),
             wasm_src: Some("./ProductCard.wasm".to_string()),
         },
     );
 
     assert!(html.contains(r#"<link rel="stylesheet" href="./ProductCard.css">"#));
     assert!(html.contains(r#"data-wex-runtime-bootstrap="true""#));
-    assert!(html.contains(r#"import "./ProductCard.host.js";"#));
-    assert!(html.contains(r#"WebAssembly.instantiateStreaming"#));
-    assert!(html.contains(r#"I("./ProductCard.wasm")"#));
-    assert!(html.contains(r#"__WEX_BROWSER_HOST_ADAPTER__.init"#));
+    assert!(html.contains(r#"src="./ProductCard.bootstrap.js""#));
+    assert!(html.contains(r#"data-wex-host="./ProductCard.host.js""#));
+    assert!(html.contains(r#"data-wex-wasm="./ProductCard.wasm""#));
+    assert!(html.contains(r#"data-wex-runtime="./ProductCard.runtimec.json""#));
+    assert!(html.contains(r#"data-wex-patch="./ProductCard.patchc.json""#));
+    assert!(!html.contains(r#"await import("#));
+    assert!(!html.contains(r#"__WEX_BROWSER_HOST_ADAPTER__.bootstrap"#));
+    assert!(!html.contains(r#"DOMContentLoaded"#));
+    assert!(!html.contains(r#"WebAssembly.instantiateStreaming"#));
 }
 
 // Test scenario: sitemap_uses_explicit_canonical_without_inventing_default_domain.

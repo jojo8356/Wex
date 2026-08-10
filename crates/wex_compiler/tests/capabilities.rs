@@ -23,6 +23,9 @@ fn rust_maps_match_mvp_supported_features() {
     assert!(is_css_capability_supported("display"));
     assert!(is_css_capability_supported("gap"));
     assert!(is_web_api_binding_supported("click.event"));
+    assert!(is_web_api_binding_supported("input.event"));
+    assert!(is_web_api_binding_supported("change.event"));
+    assert!(is_web_api_binding_supported("submit.event"));
     assert!(is_web_api_binding_supported("dom.apply_keyed_list_patch"));
     assert!(is_web_api_binding_supported("dom.apply_patch_batch"));
     assert!(is_web_api_binding_supported("listener.detach"));

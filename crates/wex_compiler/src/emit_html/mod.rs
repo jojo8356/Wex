@@ -3,6 +3,9 @@ use crate::ir::{
     SeoMetadata, Staticness,
 };
 
+// Quality-lint const: RUNTIME_BOOTSTRAP_TEMPLATE.
+const RUNTIME_BOOTSTRAP_TEMPLATE: &str = include_str!("../runtime_bootstrap_template.js");
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 /// HTML output plan extracted from a checked render component.
 pub struct HtmlPlan {
@@ -21,6 +24,12 @@ pub struct HtmlDocumentAssets {
     pub stylesheet_href: Option<String>,
     /// Browser host adapter module loaded for runtime boundaries.
     pub host_adapter_src: Option<String>,
+    /// Runtime bootstrap module loaded by the document.
+    pub runtime_bootstrap_src: Option<String>,
+    /// Compact runtime adapter manifest fetched after the first interaction.
+    pub runtime_adapter_src: Option<String>,
+    /// Compact patch buffer manifest fetched after the first interaction.
+    pub patch_buffer_src: Option<String>,
     /// Wasm module loaded by the runtime bootstrap.
     pub wasm_src: Option<String>,
 }
@@ -167,24 +176,35 @@ pub fn emit_html_document_with_assets(plan: &HtmlPlan, assets: &HtmlDocumentAsse
     }
     html.push_str("</head><body>");
     html.push_str(&emit_html(plan));
-    if let Some(script) = emit_runtime_bootstrap_script(plan, assets) {
+    if let Some(script) = emit_runtime_bootstrap_tag(plan, assets) {
         html.push_str(&script);
     }
     html.push_str("</body></html>");
     html
 }
 
-// Emits the runtime bootstrap only when the HTML contains an interactive boundary.
-fn emit_runtime_bootstrap_script(plan: &HtmlPlan, assets: &HtmlDocumentAssets) -> Option<String> {
+/// Emits the external runtime bootstrap JavaScript artifact.
+pub fn emit_runtime_bootstrap_js() -> String {
+    RUNTIME_BOOTSTRAP_TEMPLATE.to_string()
+}
+
+// Emits the runtime bootstrap tag only when the HTML contains an interactive boundary.
+fn emit_runtime_bootstrap_tag(plan: &HtmlPlan, assets: &HtmlDocumentAssets) -> Option<String> {
     if !has_runtime_boundary(&plan.root) {
         return None;
     }
     let host_adapter_src = assets.host_adapter_src.as_ref()?;
+    let runtime_bootstrap_src = assets.runtime_bootstrap_src.as_ref()?;
     let wasm_src = assets.wasm_src.as_ref()?;
+    let runtime_adapter_src = assets.runtime_adapter_src.as_ref()?;
+    let patch_buffer_src = assets.patch_buffer_src.as_ref()?;
     Some(format!(
-        r#"<script type="module" data-wex-runtime-bootstrap="true">import "{host_adapter_src}";const I=async u=>{{const r=await fetch(u);try{{return await WebAssembly.instantiateStreaming(Promise.resolve(r.clone()),{{}})}}catch(_){{return WebAssembly.instantiate(await r.arrayBuffer(),{{}})}}}},B=async()=>{{const w=await I("{wasm_src}"),e=w.instance.exports;globalThis.__WEX_WASM_EXPORTS=e;globalThis.__WEX_WASM_MEMORY=e&&e.memory;await globalThis.__WEX_BROWSER_HOST_ADAPTER__.init({{root:document,wasmExports:e,wasmMemory:e&&e.memory}})}};if(document.readyState==="loading"){{document.addEventListener("DOMContentLoaded",B,{{once:true}})}}else{{B()}}</script>"#,
-        host_adapter_src = escape_js_string(host_adapter_src),
-        wasm_src = escape_js_string(wasm_src)
+        r#"<script type="module" src="{runtime_bootstrap_src}" data-wex-runtime-bootstrap="true" data-wex-host="{host_adapter_src}" data-wex-wasm="{wasm_src}" data-wex-runtime="{runtime_adapter_src}" data-wex-patch="{patch_buffer_src}"></script>"#,
+        runtime_bootstrap_src = escape_html_attr(runtime_bootstrap_src),
+        host_adapter_src = escape_html_attr(host_adapter_src),
+        wasm_src = escape_html_attr(wasm_src),
+        runtime_adapter_src = escape_html_attr(runtime_adapter_src),
+        patch_buffer_src = escape_html_attr(patch_buffer_src)
     ))
 }
 
@@ -443,22 +463,6 @@ fn escape_html_text(value: &str) -> String {
 // Escapes an attribute value for HTML output.
 fn escape_html_attr(value: &str) -> String {
     escape_html_text(value).replace('"', "&quot;")
-}
-
-// Escapes strings inserted into the inline runtime bootstrap module.
-fn escape_js_string(value: &str) -> String {
-    let mut escaped = String::new();
-    for ch in value.chars() {
-        match ch {
-            '"' => escaped.push_str("\\\""),
-            '\\' => escaped.push_str("\\\\"),
-            '\n' => escaped.push_str("\\n"),
-            '\r' => escaped.push_str("\\r"),
-            '\t' => escaped.push_str("\\t"),
-            _ => escaped.push(ch),
-        }
-    }
-    escaped
 }
 
 // Appends one planned HTML node as JSON.

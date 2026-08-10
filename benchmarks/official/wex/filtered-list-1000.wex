@@ -1,0 +1,21 @@
+page FilteredProducts {
+  state visible: String = "1000"
+
+  view {
+    main {
+      h1 { text("Products") }
+
+      input(onInput: event => visible = "11", data-field: "filter", aria-label: "Filter")
+
+      p(data-result-count: "") {
+        text(visible)
+      }
+
+      ul {
+        li(data-item: "") { text("Product 0") }
+        li(data-item: "") { text("Product 99") }
+        li(data-item: "") { text("Product 990") }
+      }
+    }
+  }
+}

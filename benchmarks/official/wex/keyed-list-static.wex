@@ -1,0 +1,36 @@
+type Product = { id: ProductId name: String }
+
+fixture KeyedListStatic products { id: "product-1" name: "Product 1" }
+fixture KeyedListStatic products { id: "product-2" name: "Product 2" }
+fixture KeyedListStatic products { id: "product-3" name: "Product 3" }
+fixture KeyedListStatic products { id: "product-4" name: "Product 4" }
+fixture KeyedListStatic products { id: "product-5" name: "Product 5" }
+
+page KeyedListStatic {
+  state products: Array<Product> = []
+
+  view {
+    section(class: "list") {
+      h1 {
+        text("Keyed list")
+      }
+
+      for product in products key product.id {
+        article(class: "row") {
+          text(product.name)
+        }
+      }
+    }
+  }
+
+  style scoped {
+    list {
+      display: grid;
+      gap: token(space.2);
+    }
+
+    row {
+      display: block;
+    }
+  }
+}

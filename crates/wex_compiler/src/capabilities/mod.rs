@@ -32,7 +32,7 @@ pub fn css_capabilities_v1_json() -> &'static str {
 
 /// Returns the versioned Web API binding allowlist as stable JSON.
 pub fn web_api_bindings_v1_json() -> &'static str {
-    r#"{"version":"web_api_bindings.v1","features":["click.event","component.unmount","dom.apply_keyed_list_patch","dom.apply_patch_batch","dom.handle","listener.attach","listener.detach"]}"#
+    r#"{"version":"web_api_bindings.v1","features":["change.event","click.event","component.unmount","dom.apply_keyed_list_patch","dom.apply_patch_batch","dom.handle","input.event","listener.attach","listener.detach","submit.event"]}"#
 }
 
 /// Returns the browser baseline contract as stable JSON.
@@ -55,6 +55,9 @@ pub fn is_web_api_binding_supported(name: &str) -> bool {
     matches!(
         name,
         "click.event"
+            | "input.event"
+            | "change.event"
+            | "submit.event"
             | "component.unmount"
             | "dom.apply_keyed_list_patch"
             | "dom.apply_patch_batch"

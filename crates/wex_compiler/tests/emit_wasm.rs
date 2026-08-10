@@ -63,6 +63,24 @@ fn state_assignment_handler_generates_rust_state_cell_and_return_value() {
     build_wasm_plan(&plan, &out_dir).expect("generated state runtime builds");
 }
 
+// Test scenario: oninput_generates_input_named_wasm_handler.
+#[test]
+// Test helper: oninput_generates_input_named_wasm_handler.
+fn oninput_generates_input_named_wasm_handler() {
+    let plan = input_counter_wasm_plan();
+    let handler = &plan.handlers[0];
+
+    assert_eq!(handler.event_name, "onInput");
+    assert_eq!(handler.effect, "state");
+    assert_eq!(handler.state_mutation.as_deref(), Some("count"));
+    assert!(handler.entrypoint.starts_with("InputCounter_onInput_"));
+    assert!(plan.lib_rs.contains(&format!(
+        "pub extern \"C\" fn {}() -> i32",
+        handler.entrypoint
+    )));
+    assert!(plan.lib_rs.contains(r#"event_name: "onInput""#));
+}
+
 // Test scenario: generated_rust_does_not_store_executable_handler_string.
 #[test]
 // Test helper: generated_rust_does_not_store_executable_handler_string.
@@ -811,6 +829,18 @@ fn click_counter_wasm_plan() -> WasmPlan {
     let source = SourceFile::new(
         "ClickCounter.wex",
         "page ClickCounter { state count: Int = 0 view { button(onClick: event => count = count + 1) { text(\"Increment\") } text(count) } }",
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    plan_wasm(&render.components[0]).expect("wasm plan")
+}
+
+// Test helper: input_counter_wasm_plan.
+fn input_counter_wasm_plan() -> WasmPlan {
+    let source = SourceFile::new(
+        "InputCounter.wex",
+        "page InputCounter { state count: Int = 0 view { input(onInput: event => count += 1, aria-label: \"Filter\") text(count) } }",
     );
     let program = parse_source(&source).expect("parse");
     let checked = check_program(&program).expect("check");

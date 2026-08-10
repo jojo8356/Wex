@@ -139,7 +139,7 @@ pub fn plan_runtime_adapter(
                 .bindings
                 .iter()
                 .find(|binding| {
-                    binding.name == "click.event" && binding.render_node_id == op.render_node_id
+                    is_event_binding(&binding.name) && binding.render_node_id == op.render_node_id
                 })
                 .map(|binding| binding.wasm_entrypoint.clone())
                 .unwrap_or_default(),
@@ -355,6 +355,12 @@ pub fn emit_runtime_adapter_compact_json(plan: &RuntimeAdapterPlan) -> String {
 fn event_from_binding(wasm_entrypoint: &str) -> String {
     if wasm_entrypoint.contains("_onClick_") {
         "click".to_string()
+    } else if wasm_entrypoint.contains("_onInput_") {
+        "input".to_string()
+    } else if wasm_entrypoint.contains("_onChange_") {
+        "change".to_string()
+    } else if wasm_entrypoint.contains("_onSubmit_") {
+        "submit".to_string()
     } else {
         "event".to_string()
     }
@@ -364,6 +370,9 @@ fn event_from_binding(wasm_entrypoint: &str) -> String {
 fn dom_event_from_trigger(trigger: &str) -> String {
     match trigger {
         "onClick" => "click".to_string(),
+        "onInput" => "input".to_string(),
+        "onChange" => "change".to_string(),
+        "onSubmit" => "submit".to_string(),
         value => value.to_string(),
     }
 }
@@ -376,7 +385,7 @@ fn row_input_dispatch_bindings<'a>(
     bindings
         .bindings
         .iter()
-        .filter(|binding| binding.name == "click.event")
+        .filter(|binding| is_event_binding(&binding.name))
         .flat_map(move |binding| {
             patch.keyed_lists.iter().filter_map(move |list| {
                 if list.row_input_payload.is_empty() {
@@ -398,6 +407,14 @@ fn row_input_dispatch_bindings<'a>(
                 })
             })
         })
+}
+
+// Identifies concrete DOM event binding capability names.
+fn is_event_binding(name: &str) -> bool {
+    matches!(
+        name,
+        "click.event" | "input.event" | "change.event" | "submit.event"
+    )
 }
 
 // Appends DOM handle policies as JSON.

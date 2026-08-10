@@ -148,6 +148,14 @@ impl TypeTable {
 
     // Looks up a field type, including legacy action shims kept for compatibility tests.
     pub(super) fn field_type(&self, type_name: &str, field_name: &str) -> Option<&str> {
+        if type_name == "Event" && field_name == "target" {
+            return Some("EventTarget");
+        }
+
+        if type_name == "EventTarget" && field_name == "value" {
+            return Some("String");
+        }
+
         if type_name == "CartActions" && field_name == "add" {
             return Some("Function");
         }
@@ -300,6 +308,7 @@ fn is_builtin_type(name: &str) -> bool {
             | "RawHtml"
             | "TrustedHtml"
             | "Event"
+            | "EventTarget"
             | "Handler"
             | "Function"
     )

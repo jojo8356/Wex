@@ -133,6 +133,8 @@ fn checked_component_from_typed_ir(typed: &TypedComponent) -> CheckedComponent {
                 payload_type: handler.payload_type.clone(),
                 effect: handler.effect.clone(),
                 state_mutation: handler.state_mutation.clone(),
+                state_mutation_type: handler.state_mutation_type.clone(),
+                state_mutation_value: handler.state_mutation_value.clone(),
                 span: handler.span,
             })
             .collect(),
@@ -365,7 +367,7 @@ impl ComponentLowering<'_> {
         let has_handler = element
             .attributes
             .iter()
-            .any(|attribute| attribute.name.name == "onClick");
+            .any(|attribute| is_event_handler_attribute(&attribute.name.name));
         let mut staticness = if has_handler {
             Staticness::Interactive
         } else if !conditions.is_empty() || inline_style.is_some() {
@@ -510,7 +512,10 @@ impl ComponentLowering<'_> {
             url_checked: true,
             css_checked: build.inline_style.is_some()
                 || build.attrs.iter().all(|attr| attr.name != "style"),
-            event_handler_checked: build.attrs.iter().any(|attr| attr.name == "onClick"),
+            event_handler_checked: build
+                .attrs
+                .iter()
+                .any(|attr| is_event_handler_attribute(&attr.name)),
             no_render_side_effect: true,
         };
 
@@ -943,7 +948,7 @@ fn escaping_for_attribute(name: &str) -> Escaping {
 
 // Determines whether an attribute must be tracked as a runtime dependency.
 fn is_dynamic_attribute(name: &str, expr: &Expr) -> bool {
-    if name == "onClick" {
+    if is_event_handler_attribute(name) {
         return false;
     }
 
@@ -951,6 +956,11 @@ fn is_dynamic_attribute(name: &str, expr: &Expr) -> bool {
         expr,
         Expr::StringLiteral { .. } | Expr::IntLiteral { .. } | Expr::BoolLiteral { .. }
     ) || matches!(name, "disabled" | "data-product-id")
+}
+
+// Identifies DOM event attributes that are represented as runtime handlers.
+fn is_event_handler_attribute(name: &str) -> bool {
+    matches!(name, "onClick" | "onInput" | "onChange" | "onSubmit")
 }
 
 // Derives accessibility facts used by emission and reports.

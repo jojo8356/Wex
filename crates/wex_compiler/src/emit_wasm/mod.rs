@@ -577,8 +577,12 @@ impl From<RuntimeError> for KeyedListRuntimeDispatchError {
         source.push_str(&component_data_state_source(keyed_lists));
     }
 
+    let mut emitted_state_cells = std::collections::BTreeSet::new();
     for handler in handlers {
         if let Some(state_name) = &handler.state_mutation {
+            if !emitted_state_cells.insert(state_name.clone()) {
+                continue;
+            }
             source.push_str(&format!(
                 r#"static {state_cell}: std::sync::atomic::AtomicI32 =
     std::sync::atomic::AtomicI32::new(0);
@@ -852,6 +856,9 @@ fn state_cell_name(state_name: &str) -> String {
 fn dom_event_from_handler(event_name: &str) -> &str {
     match event_name {
         "onClick" => "click",
+        "onInput" => "input",
+        "onChange" => "change",
+        "onSubmit" => "submit",
         value => value,
     }
 }

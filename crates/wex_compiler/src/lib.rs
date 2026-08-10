@@ -69,8 +69,8 @@ pub use bindings::{
     DomHandleNeed, WebApiBindingNeed,
 };
 pub use browser_host_adapter::{
-    emit_browser_host_adapter_js, plan_browser_host_adapter, BrowserHostAdapterPlan,
-    BrowserHostImportPlan,
+    emit_browser_host_adapter_js, plan_browser_host_adapter, plan_browser_host_adapter_with_patch,
+    BrowserHostAdapterPlan, BrowserHostImportPlan, DirectHostPlan,
 };
 pub use capabilities::{
     browser_baseline_v1_json, css_capabilities_v1_json, html_capabilities_v1_json,
@@ -88,8 +88,8 @@ pub use emit_css::{
 };
 pub use emit_html::{
     emit_html, emit_html_document, emit_html_document_with_assets, emit_html_plan_json,
-    emit_sitemap_xml, plan_html, HtmlAttributePlan, HtmlDocumentAssets, HtmlEmitError,
-    HtmlNodeKind, HtmlNodePlan, HtmlPlan, HydrationStrategy,
+    emit_runtime_bootstrap_js, emit_sitemap_xml, plan_html, HtmlAttributePlan, HtmlDocumentAssets,
+    HtmlEmitError, HtmlNodeKind, HtmlNodePlan, HtmlPlan, HydrationStrategy,
 };
 pub use emit_wasm::{
     build_wasm_plan, emit_wasm_plan_json, plan_static_wasm_from_wex_mir, plan_wasm,

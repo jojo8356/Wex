@@ -1,0 +1,30 @@
+page TodoKeyed {
+  state status: String = "ready"
+
+  view {
+    main {
+      h1 { text("Todos") }
+
+      button(onClick: event => status = "added", data-action: "add") {
+        text("Add")
+      }
+
+      ul {
+        li(data-todo: "", data-id: "1") {
+          button(onClick: event => status = "toggled", data-action: "toggle") {
+            text("One")
+          }
+          button(onClick: event => status = "deleted", data-action: "delete") {
+            text("Delete")
+          }
+        }
+        li(data-todo: "", data-id: "2") { text("Two") }
+        li(data-todo: "", data-id: "3") { text("Three") }
+      }
+
+      p(aria-label: "Todo status") {
+        text(status)
+      }
+    }
+  }
+}

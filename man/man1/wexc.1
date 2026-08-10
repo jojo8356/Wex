@@ -28,6 +28,8 @@ wexc \- Wex compiler, project builder, verifier, local server, package runner, a
 .I wex-project.json
 .B --out
 .I dir
+.RB [ --profile
+.IR dev | production ]
 .YS
 .SY wexc
 .B verify
@@ -123,7 +125,8 @@ compiles Wex source files into static HTML, CSS, Wasm, runtime reports, and opti
 The core language target is HTML plus CSS for markup and presentation, and Wasm-first runtime behavior for interactivity.
 JavaScript is not a core implementation dependency; generated JavaScript is limited to browser host adapter boundaries where current Web APIs require it.
 .P
-Production builds minify HTML and CSS automatically.
+Production builds minify HTML, CSS, and generated host JavaScript automatically.
+They also emit static Brotli and Gzip sidecars for deploy targets that serve precompressed files.
 Development builds keep readable output.
 .SH BUILD
 .B wexc build
@@ -135,7 +138,9 @@ Example:
 wexc build --out dist --profile production --site https://example.com fixtures/ProductCard.wex
 .EE
 .P
-The production profile writes only public runtime artifacts and minifies HTML and CSS.
+The production profile writes only public runtime artifacts, minifies HTML/CSS/generated host JavaScript, and uses one shared
+.B wex.host.js
+host adapter for production pages.
 The development profile preserves audit-oriented artifacts for inspection.
 .SH BUILD-PROJECT
 .B wexc build-project
@@ -146,6 +151,12 @@ Example:
 .EX
 wexc build-project --config wex-project.json --out dist
 .EE
+.P
+Use
+.B --profile production
+to minify route outputs, emit precompressed sidecars, and share
+.B assets/wex.host.js
+across the site.
 .SH VERIFY
 .B wexc verify
 checks an existing build output against the generated report.
@@ -313,6 +324,11 @@ Wasm runtime artifact for interactive behavior.
 .P
 .B *.host.js
 minimal browser host adapter where browser Web APIs require JavaScript glue.
+Production builds write the shared host as
+.B wex.host.js
+or
+.B assets/wex.host.js
+for project builds.
 .P
 .B report.json
 machine-readable build report with outputs, SEO data, capability strategies, performance budgets, and runtime boundary evidence.

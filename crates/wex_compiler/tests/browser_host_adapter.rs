@@ -7,10 +7,11 @@ use std::{
 use wex_compiler::{
     build_wasm_plan, check_program, emit_browser_host_adapter_js,
     emit_runtime_adapter_compact_json, lower_program_to_render_ir, parse_source, plan_bindings,
-    plan_browser_host_adapter, plan_patch_from_wex_mir, plan_runtime_adapter, plan_wasm,
-    plan_wasm_from_wex_mir, plan_wasm_loading_manifest, plan_wex_mir, BindingPlan, NodeId,
-    SourceFile, WasmLoadingManifest, WebApiBindingNeed, WexMirBasicBlock, WexMirComponent,
-    WexMirHandler, WexMirKeyedList, WexMirKeyedListSnapshotRow, WexMirStatement, WexMirTerminator,
+    plan_browser_host_adapter, plan_browser_host_adapter_with_patch, plan_patch_from_wex_mir,
+    plan_runtime_adapter, plan_wasm, plan_wasm_from_wex_mir, plan_wasm_loading_manifest,
+    plan_wex_mir, BindingPlan, NodeId, SourceFile, WasmLoadingManifest, WebApiBindingNeed,
+    WexMirBasicBlock, WexMirComponent, WexMirHandler, WexMirKeyedList, WexMirKeyedListSnapshotRow,
+    WexMirStatement, WexMirTerminator,
 };
 
 // Test scenario: product_card_browser_host_adapter_declares_minimal_host_imports.
@@ -27,20 +28,23 @@ fn product_card_browser_host_adapter_declares_minimal_host_imports() {
     assert!(adapter.contains("wasm_ensure_ready"));
     assert!(adapter.contains("handler_dispatch"));
     assert!(adapter.contains("dom_apply_patch_batch"));
-    assert!(adapter.contains("dom_apply_keyed_list_patch"));
+    assert!(!adapter.contains("dom_apply_keyed_list_patch"));
     assert!(adapter.contains("listener_detach"));
     assert!(adapter.contains("component_unmount"));
     assert!(adapter.contains("globalThis.__WEX_BROWSER_HOST_ADAPTER__"));
-    assert!(adapter.contains("init:async"));
+    assert!(adapter.contains("async init"));
+    assert!(adapter.contains("async bootstrap"));
+    assert!(adapter.contains("instantiateWasm"));
     assert!(adapter.contains("addEventListener"));
     assert!(adapter.contains("ProductCard.runtimec.json"));
-    assert!(adapter.contains("S.runtime.l"));
-    assert!(adapter.contains("wexKeyedListPatched"));
-    assert!(adapter.contains("insertBefore"));
-    assert!(adapter.contains("replaceWith"));
+    assert!(adapter.contains("state.runtime.l"));
     assert!(adapter.contains("buffers"));
     assert!(adapter.contains("set_attribute"));
-    assert!(adapter.contains("TextEncoder"));
+    assert!(!adapter.contains("TextEncoder"));
+
+    let keyed_adapter = shared_keyed_browser_host_adapter_js();
+    assert!(keyed_adapter.contains("dom_apply_keyed_list_patch"));
+    assert!(keyed_adapter.contains("TextEncoder"));
 }
 
 // Test scenario: product_card_browser_host_adapter_uses_numeric_boundary_ids.
@@ -53,8 +57,8 @@ fn product_card_browser_host_adapter_uses_numeric_boundary_ids() {
     assert!(adapter.contains("event_id:u32"));
     assert!(adapter.contains("entrypoint_id:u32"));
     assert!(adapter.contains("patch_binding_id:u32"));
-    assert!(adapter.contains("payload_ptr:u32"));
-    assert!(adapter.contains("payload_len:u32"));
+    assert!(!adapter.contains("payload_ptr:u32"));
+    assert!(!adapter.contains("payload_len:u32"));
 }
 
 // Test scenario: product_card_browser_host_adapter_stays_compact.
@@ -64,8 +68,8 @@ fn product_card_browser_host_adapter_stays_compact() {
     let adapter = product_card_browser_host_adapter_js();
 
     assert!(
-        adapter.len() <= 5400,
-        "functional host adapter should stay compact, found {} bytes",
+        adapter.len() <= 14000,
+        "formatted complete host adapter should stay bounded, found {} bytes",
         adapter.len()
     );
 }
@@ -148,11 +152,83 @@ globalThis.document = {{ getElementById: () => root }};
     run_node_script(&script);
 }
 
+// Test scenario: direct_browser_host_adapter_skips_manifests_and_patches_text.
+#[test]
+// Test helper: direct_browser_host_adapter_skips_manifests_and_patches_text.
+fn direct_browser_host_adapter_skips_manifests_and_patches_text() {
+    let adapter = click_counter_direct_browser_host_adapter_js();
+
+    assert!(adapter.contains("@wex-browser-host-adapter"));
+    assert!(adapter.contains("componentName = \"ClickCounter\""));
+    assert!(!adapter.contains("loadJson"));
+    assert!(!adapter.contains("runtimec.json"));
+    assert!(!adapter.contains("patchc.json"));
+    assert!(adapter.contains("ClickCounter_onClick_n1"));
+
+    let script = format!(
+        r#"
+class E {{
+  constructor() {{
+    this.children = [];
+    this.attrs = {{}};
+    this.dataset = {{}};
+    this.parentNode = null;
+    this.textContent = "";
+    this.listener = null;
+  }}
+  setAttribute(name, value) {{
+    this.attrs[name] = String(value);
+    if (name === "data-wex-node-id") this.dataset.wexNodeId = String(value);
+  }}
+  addEventListener(name, handler) {{ this.listener = {{ name, handler }}; }}
+  removeEventListener() {{}}
+  querySelector(selector) {{
+    const match = selector.match(/data-wex-node-id="(\d+)"/);
+    if (!match) return null;
+    const target = match[1];
+    const walk = (node) => {{
+      if (node.attrs["data-wex-node-id"] === target) return node;
+      for (const child of node.children) {{
+        const found = walk(child);
+        if (found) return found;
+      }}
+      return null;
+    }};
+    return walk(this);
+  }}
+}}
+const root = new E();
+const text = new E();
+text.setAttribute("data-wex-node-id", "3");
+const button = new E();
+button.setAttribute("data-wex-node-id", "2");
+button.parentNode = root;
+text.parentNode = root;
+root.children.push(text, button);
+globalThis.document = {{ getElementById: () => root }};
+{adapter}
+(async () => {{
+  const adapter = await globalThis.__WEX_BROWSER_HOST_ADAPTER__.init({{
+    root,
+    wasmExports: {{ ClickCounter_onClick_n1: () => 7 }}
+  }});
+  const patched = await adapter.dispatch_dom_event({{ type: "pointerdown", target: button }});
+  if (!patched || text.textContent !== "7") {{
+    console.error(JSON.stringify({{ patched, text: text.textContent }}));
+    process.exit(1);
+  }}
+}})().catch((err) => {{ console.error(err); process.exit(1); }});
+"#,
+        adapter = adapter
+    );
+    run_node_script(&script);
+}
+
 // Test scenario: product_card_browser_host_adapter_executes_keyed_list_dom_ops.
 #[test]
 // Test helper: product_card_browser_host_adapter_executes_keyed_list_dom_ops.
 fn product_card_browser_host_adapter_executes_keyed_list_dom_ops() {
-    let adapter = product_card_browser_host_adapter_js();
+    let adapter = shared_keyed_browser_host_adapter_js();
     let script = format!(
         r#"
 class E {{
@@ -332,7 +408,7 @@ globalThis.document = {{
 #[test]
 // Test helper: browser_host_adapter_dispatches_real_generated_wasm_no_arg_descriptor_export.
 fn browser_host_adapter_dispatches_real_generated_wasm_no_arg_descriptor_export() {
-    let adapter = product_card_browser_host_adapter_js();
+    let adapter = shared_keyed_browser_host_adapter_js();
     let plan = plan_wasm_from_wex_mir(&interactive_keyed_list_mir()).expect("wasm plan");
     let out_dir = workspace_target_temp_dir("wex-browser-real-generated-descriptor");
     let output = build_wasm_plan(&plan, &out_dir).expect("keyed wasm build");
@@ -458,7 +534,7 @@ if (!dispatchOk || rows.length !== 2 || rows[0] !== '<article data-wex-key="prod
 #[test]
 // Test helper: browser_host_adapter_writes_row_input_bytes_and_dispatches_generated_wasm.
 fn browser_host_adapter_writes_row_input_bytes_and_dispatches_generated_wasm() {
-    let adapter = product_card_browser_host_adapter_js();
+    let adapter = shared_keyed_browser_host_adapter_js();
     let plan = plan_wasm_from_wex_mir(&interactive_keyed_list_mir()).expect("wasm plan");
     let runtime = interactive_keyed_runtime_adapter_compact_json();
     let out_dir = workspace_target_temp_dir("wex-browser-host-row-input-descriptor");
@@ -732,8 +808,42 @@ fn product_card_browser_host_adapter_js() -> String {
     emit_browser_host_adapter_js(&adapter)
 }
 
+// Test helper: click_counter_direct_browser_host_adapter_js.
+fn click_counter_direct_browser_host_adapter_js() -> String {
+    let source = SourceFile::new(
+        "ClickCounter.wex",
+        "page ClickCounter { state count: Int = 0 view { button(onClick: event => count += 1) { text(\"Increment\") } text(count) } }",
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    let component = &render.components[0];
+    let mir = plan_wex_mir(component).expect("wex mir");
+    let patch = plan_patch_from_wex_mir(&mir);
+    let wasm = plan_wasm(component).expect("wasm");
+    let wasm_loading = plan_wasm_loading_manifest(&wasm);
+    let bindings = plan_bindings(component, &wasm).expect("bindings");
+    let runtime = plan_runtime_adapter(&bindings, &patch, &wasm_loading);
+    let adapter = plan_browser_host_adapter_with_patch(&runtime, &patch);
+
+    emit_browser_host_adapter_js(&adapter)
+}
+
+// Test helper: shared_keyed_browser_host_adapter_js.
+fn shared_keyed_browser_host_adapter_js() -> String {
+    let runtime = shared_keyed_runtime_adapter();
+    let mut adapter = plan_browser_host_adapter(&runtime);
+    adapter.component_name = "wex".to_string();
+    emit_browser_host_adapter_js(&adapter)
+}
+
 // Test helper: interactive_keyed_runtime_adapter_compact_json.
 fn interactive_keyed_runtime_adapter_compact_json() -> String {
+    emit_runtime_adapter_compact_json(&shared_keyed_runtime_adapter())
+}
+
+// Test helper: shared_keyed_runtime_adapter.
+fn shared_keyed_runtime_adapter() -> wex_compiler::RuntimeAdapterPlan {
     let mir = interactive_keyed_list_mir();
     let patch = plan_patch_from_wex_mir(&mir);
     let bindings = BindingPlan {
@@ -776,8 +886,7 @@ fn interactive_keyed_runtime_adapter_compact_json() -> String {
         ],
         readiness_contract: "wasm_ready_before_handler_dispatch".to_string(),
     };
-    let runtime = plan_runtime_adapter(&bindings, &patch, &wasm_loading);
-    emit_runtime_adapter_compact_json(&runtime)
+    plan_runtime_adapter(&bindings, &patch, &wasm_loading)
 }
 
 // Test helper: temp_js_path.

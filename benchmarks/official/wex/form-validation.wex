@@ -1,0 +1,20 @@
+page NewsletterForm {
+  state email: String = ""
+  state error: String = ""
+
+  view {
+    main {
+      h1 { text("Newsletter") }
+
+      input(onInput: event => email = event.target.value, data-field: "email", aria-label: "Email")
+
+      button(onClick: event => error = "Invalid email", data-action: "submit") {
+        text("Submit")
+      }
+
+      p(data-error: "", data-visible: "true", role: "alert") {
+        text(error)
+      }
+    }
+  }
+}

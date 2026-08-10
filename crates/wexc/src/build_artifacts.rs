@@ -1,8 +1,10 @@
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
 };
 
+use flate2::{write::GzEncoder, Compression};
 use lightningcss::{
     printer::PrinterOptions,
     stylesheet::{MinifyOptions, ParserOptions, StyleSheet},
@@ -12,25 +14,34 @@ use wex_compiler::{
     build_wasm_plan, check_program, emit_bindings_json, emit_browser_host_adapter_js, emit_css,
     emit_deferred_css, emit_html_document_with_assets, emit_patch_buffer_compact_json,
     emit_patch_plan_json, emit_report_json, emit_runtime_adapter_compact_json,
-    emit_runtime_adapter_json, emit_sitemap_xml, emit_wasm_loading_manifest_json,
-    lower_checked_program_to_typed_ir, lower_program_to_render_ir_with_typed_ir, plan_bindings,
-    plan_browser_host_adapter, plan_css, plan_html, plan_patch_from_wex_mir, plan_report,
-    plan_runtime_adapter, plan_static_wasm_from_wex_mir, plan_static_wasm_loading_manifest,
-    plan_tailwind, plan_wasm, plan_wasm_loading_manifest, plan_wex_mir, record_wasm_artifact_size,
-    split_interactivity, validate_build_artifact_policy, validate_report_policy, BindingPlan,
-    BrowserHostAdapterPlan, CssPlan, Diagnostic, HtmlDocumentAssets, HtmlPlan, OutputArtifact,
-    PatchPlan, Program, ReportInputs, ReportPlan, RuntimeAdapterPlan, WasmLoadingManifest,
-    WasmPlan,
+    emit_runtime_adapter_json, emit_runtime_bootstrap_js, emit_sitemap_xml,
+    emit_wasm_loading_manifest_json, lower_checked_program_to_typed_ir,
+    lower_program_to_render_ir_with_typed_ir, plan_bindings, plan_browser_host_adapter_with_patch,
+    plan_css, plan_html, plan_patch_from_wex_mir, plan_report, plan_runtime_adapter,
+    plan_static_wasm_from_wex_mir, plan_static_wasm_loading_manifest, plan_tailwind, plan_wasm,
+    plan_wasm_loading_manifest, plan_wex_mir, record_wasm_artifact_size, split_interactivity,
+    validate_build_artifact_policy, validate_report_policy, BindingPlan, BrowserHostAdapterPlan,
+    CssPlan, Diagnostic, HtmlDocumentAssets, HtmlPlan, OutputArtifact, PatchPlan, Program,
+    ReportInputs, ReportPlan, RuntimeAdapterPlan, WasmLoadingManifest, WasmPlan,
 };
 
 use super::{
     artifact_path::validate_artifact_output,
     atomic_publish::{
         cleanup_nested_staging_dir, create_nested_staging_dir, publish_staged_files,
-        stage_file_copy, stage_text_file, StagedFile,
+        stage_binary_file, stage_file_copy, stage_text_file, StagedFile,
     },
     format_wasm_error,
 };
+
+// Quality-lint const: SHARED_PROJECT_HOST_KEYED_IMPORT_INDEX.
+const SHARED_PROJECT_HOST_KEYED_IMPORT_INDEX: usize = 4;
+// Quality-lint const: BROTLI_BUFFER_BYTES.
+const BROTLI_BUFFER_BYTES: usize = 4096;
+// Quality-lint const: BROTLI_QUALITY.
+const BROTLI_QUALITY: u32 = 11;
+// Quality-lint const: BROTLI_LG_WINDOW.
+const BROTLI_LG_WINDOW: u32 = 22;
 
 // Quality-lint struct: BuildArtifacts.
 pub(super) struct BuildArtifacts {
@@ -142,7 +153,7 @@ pub(super) fn plan_build_artifacts(
         BuildArtifactsError::Message(format!("Binding planning failed: {}", err.message))
     })?;
     let runtime_adapter = plan_runtime_adapter(&bindings, &patch, &wasm_loading);
-    let browser_host_adapter = plan_browser_host_adapter(&runtime_adapter);
+    let browser_host_adapter = plan_browser_host_adapter_with_patch(&runtime_adapter, &patch);
     let tailwind = plan_tailwind(component).map_err(|err| {
         BuildArtifactsError::Message(format!("Tailwind planning failed: {}", err.message))
     })?;
@@ -191,6 +202,8 @@ pub(super) fn finalize_and_write_build_artifacts(
 ) -> Result<(), String> {
     let wasm_artifact = build_and_measure_wasm_artifact(artifacts, wasm_build_dir)?;
     validate_final_report(&artifacts.report)?;
+    apply_shared_host_output(&mut artifacts.report, write_target, profile);
+    apply_shared_host_capabilities(&mut artifacts.browser_host_adapter, write_target, profile);
     let pruned_outputs = apply_build_profile_outputs(&mut artifacts.report, profile);
     write_build_artifacts_transactionally(
         out_dir,
@@ -322,8 +335,18 @@ fn write_build_artifacts_transactionally(
             &staging_dir,
             &mut staged,
             &artifacts.report.outputs.browser_host_adapter,
-            emit_browser_host_adapter_js(&artifacts.browser_host_adapter),
+            profile_js_artifact(
+                profile,
+                emit_browser_host_adapter_js(&artifacts.browser_host_adapter),
+            ),
             "browser host adapter",
+        )?;
+        stage_optional_artifact(
+            &staging_dir,
+            &mut staged,
+            &runtime_bootstrap_output(&artifacts.report.outputs.browser_host_adapter),
+            profile_js_artifact(profile, emit_runtime_bootstrap_js()),
+            "runtime bootstrap",
         )?;
         stage_artifact(
             &staging_dir,
@@ -332,6 +355,7 @@ fn write_build_artifacts_transactionally(
             emit_report_json(&artifacts.report),
             "report",
         )?;
+        stage_production_compressed_artifacts(profile, &staging_dir, &mut staged)?;
         publish_staged_files(out_dir, &staging_dir, staged, "artifact")?;
         remove_pruned_profile_outputs(out_dir, pruned_outputs)
     })();
@@ -363,6 +387,14 @@ fn profile_css_artifact(profile: BuildProfile, css: String) -> String {
     }
 }
 
+// Quality-lint function: profile_js_artifact.
+fn profile_js_artifact(profile: BuildProfile, js: String) -> String {
+    match profile {
+        BuildProfile::Dev => js,
+        BuildProfile::Production => minify_generated_js(&js),
+    }
+}
+
 // Quality-lint function: minify_html.
 fn minify_html(html: &str) -> String {
     let cfg = Cfg {
@@ -375,6 +407,14 @@ fn minify_html(html: &str) -> String {
     };
     String::from_utf8(minify_html::minify(html.as_bytes(), &cfg))
         .unwrap_or_else(|_| html.to_string())
+}
+
+// Quality-lint function: minify_generated_js.
+fn minify_generated_js(js: &str) -> String {
+    js.lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .map(str::trim)
+        .collect::<String>()
 }
 
 // Quality-lint function: minify_css.
@@ -419,6 +459,55 @@ fn should_keep_css_space(previous: Option<char>, next: char) -> bool {
         (previous.is_ascii_alphanumeric() || previous == '-' || previous == '_')
             && (next.is_ascii_alphanumeric() || next == '-' || next == '_')
     })
+}
+
+// Quality-lint function: apply_shared_host_output.
+fn apply_shared_host_output(
+    report: &mut ReportPlan,
+    write_target: &BuildArtifactWriteTarget,
+    profile: BuildProfile,
+) {
+    if profile != BuildProfile::Production || report.outputs.browser_host_adapter.is_empty() {
+        return;
+    }
+    report.outputs.browser_host_adapter = match write_target {
+        BuildArtifactWriteTarget::AppBuild => "wex.host.js".to_string(),
+        BuildArtifactWriteTarget::ProjectRoute { .. } => "assets/wex.host.js".to_string(),
+    };
+}
+
+// Quality-lint function: apply_shared_host_capabilities.
+fn apply_shared_host_capabilities(
+    adapter: &mut BrowserHostAdapterPlan,
+    write_target: &BuildArtifactWriteTarget,
+    profile: BuildProfile,
+) {
+    if profile != BuildProfile::Production
+        || !matches!(write_target, BuildArtifactWriteTarget::ProjectRoute { .. })
+    {
+        return;
+    }
+    adapter.component_name = "wex".to_string();
+    adapter.keyed_list_patch_required = true;
+    adapter.wasm_memory_payload_required = true;
+    if !adapter
+        .imports
+        .iter()
+        .any(|import| import.name == "dom_apply_keyed_list_patch")
+    {
+        adapter.imports.insert(
+            SHARED_PROJECT_HOST_KEYED_IMPORT_INDEX,
+            wex_compiler::BrowserHostImportPlan {
+                name: "dom_apply_keyed_list_patch".to_string(),
+                params: vec![
+                    "render_node_id:u32".to_string(),
+                    "key_type_id:u32".to_string(),
+                    "payload_ptr:u32".to_string(),
+                    "payload_len:u32".to_string(),
+                ],
+            },
+        );
+    }
 }
 
 // Quality-lint function: apply_build_profile_outputs.
@@ -470,9 +559,29 @@ fn emit_build_html_document(artifacts: &BuildArtifacts) -> String {
             html_output,
             &artifacts.report.outputs.browser_host_adapter,
         ),
+        runtime_bootstrap_src: relative_artifact_url(
+            html_output,
+            &runtime_bootstrap_output(&artifacts.report.outputs.browser_host_adapter),
+        ),
+        runtime_adapter_src: relative_artifact_url(
+            html_output,
+            &artifacts.report.outputs.runtime_adapter_compact,
+        ),
+        patch_buffer_src: relative_artifact_url(
+            html_output,
+            &artifacts.report.outputs.patch_buffer_compact,
+        ),
         wasm_src: relative_artifact_url(html_output, &artifacts.report.outputs.wasm),
     };
     emit_html_document_with_assets(&artifacts.html, &assets)
+}
+
+// Quality-lint function: runtime_bootstrap_output.
+fn runtime_bootstrap_output(host_adapter_output: &str) -> String {
+    if host_adapter_output.is_empty() {
+        return String::new();
+    }
+    host_adapter_output.replace(".host.js", ".bootstrap.js")
 }
 
 // Quality-lint function: relative_artifact_url.
@@ -577,6 +686,85 @@ fn stage_artifact(
     label: &str,
 ) -> Result<(), String> {
     stage_text_file(staging_dir, staged, relative_path, contents, label)
+}
+
+// Quality-lint function: stage_production_compressed_artifacts.
+fn stage_production_compressed_artifacts(
+    profile: BuildProfile,
+    staging_dir: &Path,
+    staged: &mut Vec<StagedFile>,
+) -> Result<(), String> {
+    if profile != BuildProfile::Production {
+        return Ok(());
+    }
+    let originals = staged
+        .iter()
+        .filter(|file| should_precompress_artifact(&file.relative_path))
+        .map(|file| (file.relative_path.clone(), file.staged_path.clone()))
+        .collect::<Vec<_>>();
+    for (relative_path, staged_path) in originals {
+        let bytes = fs::read(&staged_path).map_err(|err| {
+            format!(
+                "Cannot read staged artifact `{}` before compression: {err}",
+                staged_path.display()
+            )
+        })?;
+        let gzip = gzip_bytes(&bytes)?;
+        stage_binary_file(
+            staging_dir,
+            staged,
+            &format!("{relative_path}.gz"),
+            &gzip,
+            "gzip compressed artifact",
+        )?;
+        let brotli = brotli_bytes(&bytes)?;
+        stage_binary_file(
+            staging_dir,
+            staged,
+            &format!("{relative_path}.br"),
+            &brotli,
+            "Brotli compressed artifact",
+        )?;
+    }
+    Ok(())
+}
+
+// Quality-lint function: should_precompress_artifact.
+fn should_precompress_artifact(relative_path: &str) -> bool {
+    let lower = relative_path.to_ascii_lowercase();
+    !lower.ends_with(".gz")
+        && !lower.ends_with(".br")
+        && [".html", ".css", ".js", ".json", ".wasm", ".xml"]
+            .iter()
+            .any(|suffix| lower.ends_with(suffix))
+}
+
+// Quality-lint function: gzip_bytes.
+fn gzip_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+    encoder
+        .write_all(bytes)
+        .map_err(|err| format!("Cannot gzip artifact: {err}"))?;
+    encoder
+        .finish()
+        .map_err(|err| format!("Cannot finalize gzip artifact: {err}"))
+}
+
+// Quality-lint function: brotli_bytes.
+fn brotli_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let mut output = Vec::new();
+    {
+        let mut writer = brotli::CompressorWriter::new(
+            &mut output,
+            BROTLI_BUFFER_BYTES,
+            BROTLI_QUALITY,
+            BROTLI_LG_WINDOW,
+        );
+        writer
+            .write_all(bytes)
+            .map_err(|err| format!("Cannot Brotli-compress artifact: {err}"))?;
+    }
+    Ok(output)
 }
 
 // Quality-lint function: stage_optional_file_artifact.

@@ -51,7 +51,7 @@ man wexc
 
 ```sh
 wexc build --out <dir> [--profile <dev|production>] [--component <Name>] [--site <absolute-url>] [--max-initial-bytes <N>] [--max-critical-css-bytes <N>] [--max-wasm-bytes <N>] [--max-host-boundary-calls <N>] <file.wex>
-wexc build-project --config <wex-project.json> --out <dir>
+wexc build-project --config <wex-project.json> --out <dir> [--profile <dev|production>]
 wexc verify [--strict] <dist-dir>
 wexc serve [--dir <dist-dir>] [--host <host>] [--port <port>]
 wexc inspect --emit <kind> [--component <Name>] <file.wex>
@@ -70,7 +70,7 @@ wexc quality-lint --root <dir> [--rust-comments <ratchet|strict|off>]
 wexc build --out dist --profile dev fixtures/ProductCard.wex
 ```
 
-`production` writes only public runtime artifacts and automatically minifies HTML and CSS.
+`production` writes only public runtime artifacts, minifies HTML/CSS/generated host JS, uses one shared `wex.host.js`, and writes static Brotli/Gzip sidecars for deploy targets that can serve precompressed files.
 
 ```sh
 wexc build --out dist --profile production --site https://example.com fixtures/ProductCard.wex
@@ -80,7 +80,9 @@ Production minification uses Rust crates, not a hand-written whitespace pass:
 
 - HTML is minified with `minify-html`.
 - CSS is minified with `lightningcss` when the CSS is standard parsable CSS.
+- Generated host JS is compacted after emission.
 - If a Wex-only CSS expression is not yet parsable by `lightningcss`, Wex keeps a conservative whitespace fallback so the build still works.
+- Production outputs also include `.br` and `.gz` files for HTML, CSS, JS, JSON, XML, and Wasm artifacts.
 
 ## Serving Builds
 
@@ -540,6 +542,8 @@ ProductCard.host.js
 report.json
 sitemap.xml
 ```
+
+In production, interactive builds use `wex.host.js` instead of a component-named host file. Each page still keeps only its compact runtime and patch manifests, for example `ProductCard.runtimec.json` and `ProductCard.patchc.json`.
 
 Depending on the profile and component type, development builds can also include audit artifacts such as:
 

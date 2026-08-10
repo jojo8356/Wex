@@ -9,6 +9,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+brotli = "8.0.2"
+flate2 = "1.1.2"
 lightningcss = { version = "1.0.0-alpha.72", default-features = false }
 minify-html = "0.18.1"
 serde = { version = "1", features = ["derive"] }

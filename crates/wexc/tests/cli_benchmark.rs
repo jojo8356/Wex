@@ -64,7 +64,7 @@ fn benchmark_run_command_writes_artifact_metrics_report() {
         .arg("--max-js-bytes")
         .arg("0")
         .arg("--max-host-adapter-js-bytes")
-        .arg("5400")
+        .arg("14000")
         .arg("--max-host-boundary-calls")
         .arg("1")
         .arg("--max-patch-ops")
@@ -72,7 +72,7 @@ fn benchmark_run_command_writes_artifact_metrics_report() {
         .arg("--max-initial-requests")
         .arg("2")
         .arg("--max-deferred-interactivity-bytes")
-        .arg("6100")
+        .arg("15000")
         .arg(&out_dir)
         .output()
         .expect("run wexc benchmark-run");

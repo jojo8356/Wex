@@ -1,0 +1,55 @@
+{
+  "schema_version": "wex.official-benchmark-suite.v1",
+  "name": "wex.official.web-performance.v1",
+  "scenarios": [
+    {
+      "id": "counter",
+      "label": "Compteur",
+      "goal": "Mesurer le coût minimal interactivité Wasm vs JavaScript.",
+      "wex_status": "supported"
+    },
+    {
+      "id": "input-counter",
+      "label": "Compteur onInput",
+      "goal": "Mesurer le coût minimal d'un handler input Wasm vs JavaScript.",
+      "wex_status": "supported"
+    },
+    {
+      "id": "form-validation",
+      "label": "Formulaire avec validation",
+      "goal": "Mesurer saisie, validation et patchs d'erreurs accessibles.",
+      "wex_status": "supported"
+    },
+    {
+      "id": "filtered-list-1000",
+      "label": "Liste filtrée 1000 items",
+      "goal": "Mesurer filtre, rendu de liste et pression DOM.",
+      "wex_status": "supported"
+    },
+    {
+      "id": "todo-keyed",
+      "label": "Todo list keyed",
+      "goal": "Mesurer insertions, suppressions et diff keyed.",
+      "wex_status": "supported"
+    },
+    {
+      "id": "cart",
+      "label": "Panier e-commerce",
+      "goal": "Mesurer état dérivé, totaux, quantité et suppressions.",
+      "wex_status": "supported"
+    },
+    {
+      "id": "framework-page",
+      "label": "Page Astro/React/Svelte équivalente",
+      "goal": "Comparer HTML statique, hydratation React et shell compilé Svelte.",
+      "wex_status": "supported_static_equivalent"
+    }
+  ],
+  "variants": [
+    "wex",
+    "vanilla-js",
+    "astro-island",
+    "react-hydrated",
+    "svelte-compiled"
+  ]
+}

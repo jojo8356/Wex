@@ -10,7 +10,7 @@ use super::{
     apply_route_canonical,
     atomic_publish::{cleanup_staging_dir, create_sibling_staging_dir, publish_staged_directory},
     build_artifacts_error_to_cli, escape_json_string, finalize_and_write_build_artifacts,
-    load_program_with_imports, normalize_site_url, plan_build_artifacts,
+    load_program_with_imports, normalize_site_url, parse_build_profile, plan_build_artifacts,
     project_outputs::{
         project_route_outputs, reject_duplicate_project_route_outputs, ProjectRouteOutputs,
     },
@@ -70,7 +70,12 @@ pub(super) fn run_build_project(args: &[String]) -> Result<(), String> {
     let result = (|| {
         let mut built_routes = Vec::new();
         for route in &config.routes {
-            built_routes.push(build_project_route(&staging_dir, &config, route)?);
+            built_routes.push(build_project_route(
+                &staging_dir,
+                &config,
+                route,
+                project_args.profile,
+            )?);
         }
         reject_duplicate_canonical_routes(&built_routes)?;
         remove_project_wasm_build_dir(&staging_dir)?;
@@ -134,6 +139,7 @@ fn build_project_route(
     out_dir: &Path,
     config: &ProjectConfig,
     route: &ProjectRouteConfig,
+    profile: BuildProfile,
 ) -> Result<BuiltProjectRoute, String> {
     let program = load_program_with_imports(&route.source)?;
     let route_source_display = route.source.display().to_string();
@@ -160,7 +166,7 @@ fn build_project_route(
         &BuildArtifactWriteTarget::ProjectRoute {
             report_output: route.outputs.report.clone(),
         },
-        BuildProfile::Dev,
+        profile,
         |_| Ok(()),
     )?;
     Ok(BuiltProjectRoute {
@@ -264,13 +270,16 @@ fn escape_xml_text(value: &str) -> String {
 struct BuildProjectArgs {
     out_dir: PathBuf,
     config_path: PathBuf,
+    profile: BuildProfile,
 }
 
 // Quality-lint function: parse_build_project_args.
 fn parse_build_project_args(args: &[String]) -> Result<BuildProjectArgs, String> {
-    let usage = "Usage: wexc build-project --config <wex-project.json> --out <dir>";
+    let usage =
+        "Usage: wexc build-project --config <wex-project.json> --out <dir> [--profile <dev|production>]";
     let mut out_dir = None;
     let mut config_path = None;
+    let mut profile = BuildProfile::Dev;
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
@@ -288,12 +297,20 @@ fn parse_build_project_args(args: &[String]) -> Result<BuildProjectArgs, String>
                 config_path = Some(Path::new(value).to_path_buf());
                 index += 2;
             }
+            "--profile" => {
+                let Some(value) = args.get(index + 1) else {
+                    return Err(usage.to_string());
+                };
+                profile = parse_build_profile(value)?;
+                index += 2;
+            }
             _ => return Err(usage.to_string()),
         }
     }
     Ok(BuildProjectArgs {
         out_dir: out_dir.ok_or_else(|| usage.to_string())?,
         config_path: config_path.ok_or_else(|| usage.to_string())?,
+        profile,
     })
 }
 
