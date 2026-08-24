@@ -21,7 +21,7 @@ syntax match wexInterpolation "{[a-zA-Z0-9_]\+}" contained
 syntax region wexString start='"' skip='\\"' end='"' contains=wexEscape,wexInterpolation,@Spell
 
 " --- Directives & Top-Level Declarations ---
-syntax keyword wexImport import
+syntax keyword wexImport import from icons
 syntax keyword wexDeclaration type seo tokens page component fixture actions events
 syntax keyword wexModifier client server scoped uses
 syntax keyword wexFixtureKind table repeat

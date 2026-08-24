@@ -30,6 +30,10 @@ pub enum TokenKind {
     Identifier,
     /// `import` keyword.
     KeywordImport,
+    /// `icons` keyword.
+    KeywordIcons,
+    /// `from` keyword.
+    KeywordFrom,
     /// `seo` keyword.
     KeywordSeo,
     /// `fixture` keyword.
@@ -150,6 +154,8 @@ fn token_kind_name(kind: &TokenKind) -> &'static str {
     match kind {
         TokenKind::Identifier => "identifier",
         TokenKind::KeywordImport => "keyword_import",
+        TokenKind::KeywordIcons => "keyword_icons",
+        TokenKind::KeywordFrom => "keyword_from",
         TokenKind::KeywordSeo => "keyword_seo",
         TokenKind::KeywordFixture => "keyword_fixture",
         TokenKind::KeywordState => "keyword_state",

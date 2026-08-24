@@ -569,6 +569,41 @@ article(data-product-id: product.id, aria-label: "Produit") {
 }
 ```
 
+## Icons (Lucide Icons)
+
+Wex includes native, zero-runtime SVG icon support powered by the **Lucide Icons** catalog.
+
+Declare the icon provider at the top of your Wex file:
+
+```wex
+import icons from "lucide"
+```
+
+Use `icon(...)` inside any `view` node:
+
+```wex
+button(aria-label: "Shopping cart", onClick: event => cart.add(product.id)) {
+  icon(name: "cart", size: 20)
+  text("Add to cart")
+}
+
+button(aria-label: "Delete", class: "btn-danger") {
+  icon(name: "trash-2", size: 18)
+}
+
+div(class: "status") {
+  icon(name: "check-circle", class: "text-green-500", size: 16)
+  text("In stock")
+}
+```
+
+Supported icon attributes:
+- `name`: Lucide icon name (`"plus"`, `"cart"`, `"trash-2"`, `"search"`, `"heart"`, `"settings"`, `"check-circle"`, etc.);
+- `size`: optional dimension in pixels (default `24`);
+- `class`: optional CSS class names applied to the emitted `<svg>`;
+- `stroke-width`: optional stroke width (default `2`);
+- `aria-label`: optional accessible label (sets `role="img"` and `aria-label="..."`, otherwise defaults to `aria-hidden="true"`).
+
 Accessibility checks reject common invalid output, such as an image without `alt` or a button without an accessible name.
 
 ## CSS

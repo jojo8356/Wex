@@ -92,12 +92,30 @@ impl<'a> Parser<'a> {
         })
     }
 
-    // Parses an import declaration.
+    // Parses an import declaration (`import "./file.wex"` or `import icons from "lucide"`).
     fn parse_import_decl(&mut self) -> Result<ImportDecl, Diagnostic> {
         let start = self
             .expect(TokenKind::KeywordImport, "`import`")?
             .span
             .start;
+
+        if self.check(TokenKind::KeywordIcons) {
+            self.advance();
+            self.expect(TokenKind::KeywordFrom, "`from`")?;
+            let provider_tok = self.expect(TokenKind::String, "icon provider name string (e.g. \"lucide\")")?;
+            let end = provider_tok.span.end;
+            if self.check(TokenKind::Semicolon) {
+                self.advance();
+            }
+            let provider = trim_string_quotes(&provider_tok.lexeme);
+            return Ok(ImportDecl {
+                path: provider.clone(),
+                is_icons: true,
+                provider,
+                span: SourceSpan::new(self.source.id(), start, end),
+            });
+        }
+
         let path = self.expect(TokenKind::String, "import path string")?;
         let end = path.span.end;
         if self.check(TokenKind::Semicolon) {
@@ -106,6 +124,8 @@ impl<'a> Parser<'a> {
 
         Ok(ImportDecl {
             path: trim_string_quotes(&path.lexeme),
+            is_icons: false,
+            provider: String::new(),
             span: SourceSpan::new(self.source.id(), start, end),
         })
     }

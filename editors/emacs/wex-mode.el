@@ -26,7 +26,7 @@
   "Syntax table for `wex-mode'.")
 
 (defvar wex-font-lock-keywords
-  (let* ((keywords '("import" "type" "seo" "tokens" "page" "component" "client" "server"
+  (let* ((keywords '("import" "from" "icons" "type" "seo" "tokens" "page" "component" "client" "server"
                      "scoped" "uses" "fixture" "table" "repeat" "actions" "Event[]"
                      "events" "state" "view" "style" "if" "else" "match" "when"
                      "for" "in" "key" "return"))

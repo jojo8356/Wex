@@ -197,6 +197,8 @@ fn keyword_kind(text: &str) -> Option<TokenKind> {
     Some(match text {
         "type" => TokenKind::KeywordType,
         "import" => TokenKind::KeywordImport,
+        "icons" => TokenKind::KeywordIcons,
+        "from" => TokenKind::KeywordFrom,
         "seo" => TokenKind::KeywordSeo,
         "fixture" => TokenKind::KeywordFixture,
         "state" => TokenKind::KeywordState,

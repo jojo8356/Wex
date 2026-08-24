@@ -925,6 +925,9 @@ fn load_program_recursive(
     let mut imported_items = Vec::new();
     for item in &program.items {
         if let Item::Import(import) = item {
+            if import.is_icons || import.path == "lucide" {
+                continue;
+            }
             let import_path = canonical
                 .parent()
                 .unwrap_or_else(|| Path::new("."))

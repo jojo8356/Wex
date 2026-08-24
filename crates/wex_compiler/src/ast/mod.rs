@@ -29,9 +29,11 @@ pub struct Identifier {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-/// File import declaration preserved before dependency loading.
+/// File or icon provider import declaration preserved before dependency loading.
 pub struct ImportDecl {
     pub path: String,
+    pub is_icons: bool,
+    pub provider: String,
     pub span: SourceSpan,
 }
 
@@ -504,6 +506,12 @@ fn emit_item_json(json: &mut String, item: &Item) {
             field_str(json, "kind", "import");
             comma(json);
             field_str(json, "path", &import.path);
+            if import.is_icons {
+                comma(json);
+                json.push_str(r#""is_icons":true"#);
+                comma(json);
+                field_str(json, "provider", &import.provider);
+            }
         }
         Item::Seo(seo) => {
             field_str(json, "kind", "seo");

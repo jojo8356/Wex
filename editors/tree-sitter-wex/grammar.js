@@ -32,9 +32,9 @@ module.exports = grammar({
     ),
 
     // --- Imports ---
-    import_statement: $ => seq(
-      'import',
-      field('source', $.string)
+    import_statement: $ => choice(
+      seq('import', 'icons', 'from', field('provider', $.string)),
+      seq('import', field('source', $.string))
     ),
 
     // --- Type Declarations ---

@@ -466,22 +466,13 @@ fn emit_icon_node(node: &HtmlNodePlan) -> String {
         .map(|attr| attr.value.as_str())
         .unwrap_or("");
 
-    let mut html = String::new();
-    match icon_name {
-        "plus" => {
-            html.push_str("<svg data-wex-node-id=\"");
-            html.push_str(&node.node_id.0.to_string());
-            html.push_str("\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">");
-            html.push_str("<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>");
-            html.push_str("</svg>");
-        }
-        _ => {
-            html.push_str("<span data-wex-node-id=\"");
-            html.push_str(&node.node_id.0.to_string());
-            html.push_str("\" aria-hidden=\"true\"></span>");
-        }
-    }
-    html
+    let attrs = node
+        .attrs
+        .iter()
+        .map(|attr| (attr.name.as_str(), attr.value.as_str()))
+        .collect::<Vec<_>>();
+
+    crate::icons::render_icon_svg(node.node_id.0, icon_name, &attrs)
 }
 
 // Recognizes HTML void elements that must not receive closing tags.

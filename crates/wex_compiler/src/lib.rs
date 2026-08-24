@@ -22,6 +22,8 @@ pub mod emit_html;
 pub mod emit_wasm;
 /// High-level intermediate representation lowering.
 pub mod hir;
+/// Lucide Icon catalog and rendering engine.
+pub mod icons;
 /// Interactivity classification for render nodes.
 pub mod interactivity;
 /// Render IR types and artifact emission.

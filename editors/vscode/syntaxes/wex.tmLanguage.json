@@ -53,10 +53,12 @@
     "imports": {
       "patterns": [
         {
-          "match": "\\b(import)\\b\\s*(\"[^\"]+\")",
+          "match": "\\b(import)\\b(?:\\s+(icons)\\s+(from))?\\s*(\"[^\"]+\")",
           "captures": {
             "1": { "name": "keyword.control.import.wex" },
-            "2": { "name": "string.quoted.double.import.wex" }
+            "2": { "name": "keyword.control.import.wex" },
+            "3": { "name": "keyword.control.import.wex" },
+            "4": { "name": "string.quoted.double.import.wex" }
           }
         }
       ]
@@ -65,7 +67,7 @@
       "patterns": [
         {
           "name": "keyword.control.import.wex",
-          "match": "\\b(import)\\b"
+          "match": "\\b(import|from|icons)\\b"
         },
         {
           "name": "keyword.declaration.wex",

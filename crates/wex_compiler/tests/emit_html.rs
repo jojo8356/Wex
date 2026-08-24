@@ -191,6 +191,57 @@ fn plus_icon_emits_lucide_compatible_svg() {
     assert!(!html.contains(r#"name="plus""#));
 }
 
+// Test scenario: lucide_icons_import_and_render_all_variants.
+#[test]
+// Test helper: lucide_icons_import_and_render_all_variants.
+fn lucide_icons_import_and_render_all_variants() {
+    let source = SourceFile::new(
+        "IconCatalog.wex",
+        r#"
+import icons from "lucide"
+
+client component IconCatalog() {
+  view {
+    button(aria-label: "Cart action") {
+      icon(name: "cart", size: "20") { }
+    }
+    button(aria-label: "Delete action") {
+      icon(name: "trash-2", class: "danger-icon") { }
+    }
+    button(aria-label: "Search action") {
+      icon(name: "search") { }
+    }
+  }
+}
+"#,
+    );
+    let program = parse_source(&source).expect("parse");
+    assert_eq!(program.items.len(), 2);
+    if let Item::Import(import) = &program.items[0] {
+        assert!(import.is_icons);
+        assert_eq!(import.provider, "lucide");
+    } else {
+        panic!("expected Item::Import");
+    }
+
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    let plan = plan_html(&render.components[0]).expect("html plan");
+    let html = emit_html(&plan);
+
+    // Cart SVG
+    assert!(html.contains(r#"width="20""#));
+    assert!(html.contains(r#"height="20""#));
+    assert!(html.contains(r#"<circle cx="8" cy="21" r="1"></circle>"#));
+
+    // Trash-2 SVG with class
+    assert!(html.contains(r#"class="danger-icon""#));
+    assert!(html.contains(r#"<path d="M3 6h18"></path>"#));
+
+    // Search SVG
+    assert!(html.contains(r#"<circle cx="11" cy="11" r="8"></circle>"#));
+}
+
 // Test scenario: html_plan_json_is_machine_readable.
 #[test]
 // Test helper: html_plan_json_is_machine_readable.

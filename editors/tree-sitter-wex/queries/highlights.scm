@@ -5,6 +5,8 @@
 
 ;; --- Keywords ---
 "import" @keyword.import
+"from" @keyword.import
+"icons" @keyword.import
 "type" @keyword
 "seo" @keyword
 "tokens" @keyword

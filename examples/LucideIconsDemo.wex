@@ -1,0 +1,63 @@
+import icons from "lucide"
+
+page LucideIconsDemo {
+  state cartCount: Int = 3
+  state isFavorite: Bool = false
+
+  view {
+    section(class: "icons-demo") {
+      header {
+        h1 -> text("Lucide Icons in Wex")
+        p -> text("Built-in SVG icon rendering with zero runtime overhead.")
+      }
+
+      div(class: "actions-bar") {
+        button(aria-label: "Search products", onClick: event => cartCount += 1) {
+          icon(name: "search", size: 20)
+          text("Search")
+        }
+
+        button(aria-label: "Shopping cart", class: "btn-primary") {
+          icon(name: "cart", size: 20)
+          text(cartCount)
+        }
+
+        button(aria-label: "Toggle favorite", onClick: event => isFavorite = !isFavorite) {
+          if isFavorite {
+            icon(name: "heart", class: "text-red-500", size: 20)
+          } else {
+            icon(name: "heart", size: 20)
+          }
+        }
+
+        button(aria-label: "Delete item", class: "btn-danger") {
+          icon(name: "trash-2", size: 18)
+        }
+      }
+
+      div(class: "status-list") {
+        div(class: "status-item") {
+          icon(name: "check-circle", class: "text-green-500", size: 16)
+          text("Order shipped")
+        }
+        div(class: "status-item") {
+          icon(name: "clock", size: 16)
+          text("Estimated delivery: 2 days")
+        }
+      }
+    }
+  }
+
+  style scoped {
+    icons-demo {
+      display: grid;
+      gap: 16px;
+      padding: 24px;
+    }
+
+    actions-bar {
+      display: flex;
+      gap: 12px;
+    }
+  }
+}

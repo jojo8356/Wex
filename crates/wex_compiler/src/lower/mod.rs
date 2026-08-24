@@ -1094,22 +1094,18 @@ fn render_snapshot_icon_node(node: &RenderNode) -> String {
         .map(|attr| snapshot_attr_value_to_html(&attr.value))
         .unwrap_or_default();
 
-    let mut html = String::new();
-    match icon_name.as_str() {
-        "plus" => {
-            html.push_str("<svg data-wex-node-id=\"");
-            html.push_str(&node.node_id.0.to_string());
-            html.push_str("\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">");
-            html.push_str("<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>");
-            html.push_str("</svg>");
-        }
-        _ => {
-            html.push_str("<span data-wex-node-id=\"");
-            html.push_str(&node.node_id.0.to_string());
-            html.push_str("\" aria-hidden=\"true\"></span>");
-        }
-    }
-    html
+    let attrs = node
+        .attrs
+        .iter()
+        .map(|attr| (attr.name.as_str(), snapshot_attr_value_to_html(&attr.value)))
+        .collect::<Vec<_>>();
+
+    let attr_refs = attrs
+        .iter()
+        .map(|(k, v)| (*k, v.as_str()))
+        .collect::<Vec<_>>();
+
+    crate::icons::render_icon_svg(node.node_id.0, &icon_name, &attr_refs)
 }
 
 // Converts a checked attribute value into snapshot HTML text.

@@ -16,7 +16,7 @@
   (treesit-font-lock-rules
    :language 'wex
    :feature 'keyword
-   '([ "import" "type" "seo" "tokens" "page" "component" "fixture"
+   '([ "import" "from" "icons" "type" "seo" "tokens" "page" "component" "fixture"
        "table" "repeat" "actions" "Event[]" "events" "state" "view"
        "style" "client" "server" "scoped" "uses" "if" "else" "match"
        "when" "for" "in" "key" "return" ] @font-lock-keyword-face)
