@@ -1,0 +1,43 @@
+import "./WexBoard.tokens.wex"
+import "./WexBoard.styles.wex"
+
+page WexBoardCard6 {
+  view {
+    section(class: "detailRoute", aria-label: "Ship WexBoard slice details") {
+      div(class: "detailHeader") {
+        a(class: "secondaryButton", href: "/", aria-label: "Back to board") {
+          text("Back to board")
+        }
+        span(class: "countBadge") -> text("Done")
+      }
+      div(class: "detailBody") {
+        div(class: "detailHero") {
+          div(class: "cardMeta") {
+            span(class: "labelBadge") -> text("Release")
+            span(class: "priorityBadge") -> text("P0")
+          }
+          h2 -> text("Ship WexBoard slice")
+          p(class: "detailLead") -> text("Build, strict-verify, and keep the MVP inside Wex core capabilities.")
+        }
+        div(class: "detailGrid") {
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Owner")
+            strong -> text("Jojokes")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Due")
+            strong -> text("Done")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Checklist")
+            strong -> text("5/5")
+          }
+        }
+        div(class: "detailPanel") {
+          p(class: "eyebrow") -> text("Task context")
+          p(class: "mutedText") -> text("Deliver the board as a strict Wex MVP: typed fixtures, browser acceptance coverage, Wasm-backed runtime behavior, and no unsupported UI routing assumptions.")
+        }
+      }
+    }
+  }
+}

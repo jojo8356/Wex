@@ -203,6 +203,13 @@ fn generated_rust_bridges_keyed_lists_to_runtime_diff_payloads() {
     assert!(plan.lib_rs.contains(r#"key_type: "ProductId""#));
     assert!(plan.lib_rs.contains("WEX_KEYED_LIST_DESCRIPTOR"));
     assert!(plan.lib_rs.contains("WEX_KEYED_LIST_PAYLOAD"));
+    assert!(plan.lib_rs.contains("parse_drag_drop_keyed_list_payload"));
+    assert!(plan
+        .lib_rs
+        .contains("drag_drop_keyed_list_descriptor_for_state"));
+    assert!(plan
+        .lib_rs
+        .contains("Inventory_drag_drop_keyed_list_descriptor"));
     assert!(plan
         .lib_rs
         .contains("Inventory_onClick_n1_keyed_list_n4_descriptor_from_payload"));

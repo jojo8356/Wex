@@ -12,7 +12,9 @@ fn product_card_emits_scoped_css_and_media_queries() {
 
     assert!(css.contains(".productCard {"));
     assert!(css.contains("display: grid;"));
-    assert!(css.contains("gap: token(space.2);"));
+    assert!(css.contains(":root {"));
+    assert!(css.contains("--wex-space-2: 8px;"));
+    assert!(css.contains("gap: var(--wex-space-2);"));
     assert!(css.contains(".buyButton:disabled {"));
     assert!(css.contains("opacity: .5;"));
     assert!(css.contains("@media screen {"));
@@ -33,7 +35,7 @@ fn product_card_collects_checked_inline_style() {
         .iter()
         .any(|declaration| declaration.property == "display" && declaration.value == "grid"));
     assert!(inline.declarations.iter().any(|declaration| {
-        declaration.property == "gap" && declaration.value == "token(space.2)"
+        declaration.property == "gap" && declaration.value == "var(--wex-space-2)"
     }));
 }
 
@@ -58,6 +60,27 @@ fn missing_scoped_class_returns_css_emit_error() {
     );
 }
 
+// Test scenario: unknown_design_token_returns_css_emit_error.
+#[test]
+// Test helper: unknown_design_token_returns_css_emit_error.
+fn unknown_design_token_returns_css_emit_error() {
+    let source = SourceFile::new(
+        "missing-token.wex",
+        "client component MissingToken() { view { div() { text(\"x\") } } style scoped { card { gap: token(space.9); } } }",
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    let err = plan_css(&render.components[0]).expect_err("missing token must fail");
+
+    assert_eq!(
+        err,
+        CssEmitError {
+            message: "Unknown design token `space.9`.".to_string()
+        }
+    );
+}
+
 // Test scenario: css_plan_json_is_machine_readable.
 #[test]
 // Test helper: css_plan_json_is_machine_readable.
@@ -69,6 +92,8 @@ fn css_plan_json_is_machine_readable() {
     assert!(json.contains(r#""kind":"rule""#));
     assert!(json.contains(r#""selector":".productCard""#));
     assert!(json.contains(r#""kind":"media""#));
+    assert!(json.contains(r#""tokens":["#));
+    assert!(json.contains(r#""css_var":"--wex-space-2""#));
     assert!(json.contains(r#""inline_styles":["#));
     assert!(json.contains(r#""property":"display""#));
 }

@@ -112,10 +112,14 @@ pub enum TokenKind {
     Greater,
     /// `=>`.
     Arrow,
+    /// `->`.
+    ThinArrow,
     /// `/`.
     Slash,
     /// `@`.
     At,
+    /// `#`.
+    Hash,
 }
 
 /// Emits tokens as compact JSON for inspection.
@@ -187,8 +191,10 @@ fn token_kind_name(kind: &TokenKind) -> &'static str {
         TokenKind::Less => "less",
         TokenKind::Greater => "greater",
         TokenKind::Arrow => "arrow",
+        TokenKind::ThinArrow => "thin_arrow",
         TokenKind::Slash => "slash",
         TokenKind::At => "at",
+        TokenKind::Hash => "hash",
     }
 }
 

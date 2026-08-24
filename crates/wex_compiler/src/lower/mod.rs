@@ -2,8 +2,8 @@ use crate::{
     ast::{AttributeValue, BinaryOp, Expr, Program},
     check::{CheckedComponent, CheckedExpr, CheckedProgram},
     hir::{
-        lower_program_to_hir, HirComponent, HirElementNode, HirFixtureDecl, HirForNode,
-        HirFragmentNode, HirIfNode, HirMatchNode, HirProgram, HirSeoDecl, HirStateDecl,
+        lower_program_to_hir, HirComponent, HirElementNode, HirFixtureDecl, HirFixtureField,
+        HirForNode, HirFragmentNode, HirIfNode, HirMatchNode, HirProgram, HirSeoDecl, HirStateDecl,
         HirViewNode,
     },
     ir::{
@@ -170,6 +170,7 @@ fn lower_component(
             .collect(),
         root: lowering.lower_view_node(&component.view)?,
         styles: component.style_scoped.clone(),
+        tokens: component.tokens.clone(),
         seo: Some(component_seo(seo_decl, &component.name)),
         handlers: checked_component.handlers.clone(),
         evidence: ComponentEvidence {
@@ -415,6 +416,14 @@ impl ComponentLowering<'_> {
 
     // Lowers a keyed loop into a repeated render node with snapshot metadata.
     fn lower_for(&mut self, for_node: &HirForNode) -> Result<RenderNode, LoweringError> {
+        let fixture_rows = self.fixtures_for_iterable(&for_node.iterable);
+        if !fixture_rows.is_empty() && fragment_contains_for(&for_node.body) {
+            return self.lower_fixture_backed_for_as_fragment(
+                for_node,
+                fixture_rows.into_iter().cloned().collect(),
+            );
+        }
+
         let children = vec![self.lower_view_block(&for_node.body)?];
         let template_html = children
             .iter()
@@ -478,6 +487,28 @@ impl ComponentLowering<'_> {
             conditions,
             repeat_key,
             repeat_source,
+            ..NodeBuild::default()
+        }))
+    }
+
+    // Unrolls fixture-backed outer loops when they contain nested keyed lists.
+    fn lower_fixture_backed_for_as_fragment(
+        &mut self,
+        for_node: &HirForNode,
+        fixture_rows: Vec<HirFixtureDecl>,
+    ) -> Result<RenderNode, LoweringError> {
+        let mut children = Vec::new();
+        for fixture in &fixture_rows {
+            let substituted =
+                substitute_fragment_fixture_fields(&for_node.body, &for_node.binding.name, fixture);
+            children.push(self.lower_view_block(&substituted)?);
+        }
+        let staticness = children_staticness(&children);
+        Ok(self.node(NodeBuild {
+            span: for_node.span,
+            kind: RenderNodeKind::Fragment,
+            staticness,
+            children,
             ..NodeBuild::default()
         }))
     }
@@ -646,6 +677,7 @@ impl ComponentLowering<'_> {
 
         fixtures
             .into_iter()
+            .filter(|fixture| fixture_matches_for_body_conditions(fixture, for_node, binding))
             .map(|fixture| RepeatSnapshotRow {
                 key: fixture_value_for_key(fixture, binding, &for_node.key)
                     .unwrap_or_else(|| snapshot_key_for_for(binding, &for_node.key)),
@@ -653,6 +685,271 @@ impl ComponentLowering<'_> {
             })
             .collect()
     }
+}
+
+// Detects nested loops that need distinct RenderIR node ids after fixture expansion.
+fn fragment_contains_for(fragment: &HirFragmentNode) -> bool {
+    fragment.children.iter().any(view_node_contains_for)
+}
+
+// Detects whether a view node contains a keyed loop below it.
+fn view_node_contains_for(node: &HirViewNode) -> bool {
+    match node {
+        HirViewNode::For(_) => true,
+        HirViewNode::Element(element) => element.children.iter().any(view_node_contains_for),
+        HirViewNode::Fragment(fragment) => fragment_contains_for(fragment),
+        HirViewNode::If(if_node) => {
+            fragment_contains_for(&if_node.then_branch)
+                || if_node
+                    .else_branch
+                    .as_ref()
+                    .map(fragment_contains_for)
+                    .unwrap_or(false)
+        }
+        HirViewNode::Match(match_node) => match_node
+            .arms
+            .iter()
+            .any(|arm| fragment_contains_for(&arm.body)),
+        HirViewNode::Text(_) => false,
+    }
+}
+
+// Substitutes `binding.field` references with literal values from one fixture row.
+fn substitute_fragment_fixture_fields(
+    fragment: &HirFragmentNode,
+    binding: &str,
+    fixture: &HirFixtureDecl,
+) -> HirFragmentNode {
+    let mut substituted = fragment.clone();
+    substituted.children = substituted
+        .children
+        .iter()
+        .map(|node| substitute_view_node_fixture_fields(node, binding, fixture))
+        .collect();
+    substituted
+}
+
+// Substitutes fixture-backed expressions inside one HIR view node.
+fn substitute_view_node_fixture_fields(
+    node: &HirViewNode,
+    binding: &str,
+    fixture: &HirFixtureDecl,
+) -> HirViewNode {
+    match node {
+        HirViewNode::Element(element) => {
+            let mut element = element.clone();
+            element.attributes = element
+                .attributes
+                .iter()
+                .map(|attribute| {
+                    let mut attribute = attribute.clone();
+                    if let AttributeValue::Expr(expr) = &attribute.value {
+                        attribute.value = AttributeValue::Expr(substitute_expr_fixture_fields(
+                            expr, binding, fixture,
+                        ));
+                    }
+                    attribute
+                })
+                .collect();
+            element.children = element
+                .children
+                .iter()
+                .map(|child| substitute_view_node_fixture_fields(child, binding, fixture))
+                .collect();
+            HirViewNode::Element(element)
+        }
+        HirViewNode::Text(text) => {
+            let mut text = text.clone();
+            text.value = substitute_expr_fixture_fields(&text.value, binding, fixture);
+            HirViewNode::Text(text)
+        }
+        HirViewNode::Fragment(fragment) => HirViewNode::Fragment(
+            substitute_fragment_fixture_fields(fragment, binding, fixture),
+        ),
+        HirViewNode::If(if_node) => {
+            let mut if_node = if_node.clone();
+            if_node.condition =
+                substitute_expr_fixture_fields(&if_node.condition, binding, fixture);
+            if_node.then_branch =
+                substitute_fragment_fixture_fields(&if_node.then_branch, binding, fixture);
+            if_node.else_branch = if_node
+                .else_branch
+                .as_ref()
+                .map(|branch| substitute_fragment_fixture_fields(branch, binding, fixture));
+            HirViewNode::If(if_node)
+        }
+        HirViewNode::For(for_node) => {
+            let mut for_node = for_node.clone();
+            for_node.iterable =
+                substitute_expr_fixture_fields(&for_node.iterable, binding, fixture);
+            for_node.key = for_node
+                .key
+                .as_ref()
+                .map(|key| substitute_expr_fixture_fields(key, binding, fixture));
+            for_node.body = substitute_fragment_fixture_fields(&for_node.body, binding, fixture);
+            HirViewNode::For(for_node)
+        }
+        HirViewNode::Match(match_node) => {
+            let mut match_node = match_node.clone();
+            match_node.expr = substitute_expr_fixture_fields(&match_node.expr, binding, fixture);
+            match_node.arms = match_node
+                .arms
+                .iter()
+                .map(|arm| {
+                    let mut arm = arm.clone();
+                    arm.body = substitute_fragment_fixture_fields(&arm.body, binding, fixture);
+                    arm
+                })
+                .collect();
+            HirViewNode::Match(match_node)
+        }
+    }
+}
+
+// Substitutes `binding.field` expressions recursively.
+fn substitute_expr_fixture_fields(expr: &Expr, binding: &str, fixture: &HirFixtureDecl) -> Expr {
+    match expr {
+        Expr::FieldAccess { base, field, span } => {
+            if matches!(base.as_ref(), Expr::Identifier(identifier) if identifier.name == binding) {
+                if let Some(fixture_field) =
+                    fixture.fields.iter().find(|row| row.name == field.name)
+                {
+                    return expr_from_fixture_field(fixture_field, *span);
+                }
+            }
+            Expr::FieldAccess {
+                base: Box::new(substitute_expr_fixture_fields(base, binding, fixture)),
+                field: field.clone(),
+                span: *span,
+            }
+        }
+        Expr::Call { callee, args, span } => Expr::Call {
+            callee: Box::new(substitute_expr_fixture_fields(callee, binding, fixture)),
+            args: args
+                .iter()
+                .map(|arg| substitute_expr_fixture_fields(arg, binding, fixture))
+                .collect(),
+            span: *span,
+        },
+        Expr::Assignment {
+            target,
+            value,
+            span,
+        } => Expr::Assignment {
+            target: Box::new(substitute_expr_fixture_fields(target, binding, fixture)),
+            value: Box::new(substitute_expr_fixture_fields(value, binding, fixture)),
+            span: *span,
+        },
+        Expr::Binary {
+            left,
+            op,
+            right,
+            span,
+        } => Expr::Binary {
+            left: Box::new(substitute_expr_fixture_fields(left, binding, fixture)),
+            op: op.clone(),
+            right: Box::new(substitute_expr_fixture_fields(right, binding, fixture)),
+            span: *span,
+        },
+        Expr::HandlerLambda { param, body, span } => Expr::HandlerLambda {
+            param: param.clone(),
+            body: Box::new(substitute_expr_fixture_fields(body, binding, fixture)),
+            span: *span,
+        },
+        Expr::Identifier(_)
+        | Expr::StringLiteral { .. }
+        | Expr::IntLiteral { .. }
+        | Expr::BoolLiteral { .. } => expr.clone(),
+    }
+}
+
+// Converts a HIR fixture field into a literal expression for static unrolling.
+fn expr_from_fixture_field(field: &HirFixtureField, span: crate::syntax::SourceSpan) -> Expr {
+    match field.value_kind {
+        crate::hir::HirFixtureValueKind::Int => Expr::IntLiteral {
+            value: field.value.parse::<i64>().unwrap_or_default(),
+            span,
+        },
+        crate::hir::HirFixtureValueKind::Bool => Expr::BoolLiteral {
+            value: field.value == "true",
+            span,
+        },
+        crate::hir::HirFixtureValueKind::String
+        | crate::hir::HirFixtureValueKind::None
+        | crate::hir::HirFixtureValueKind::Object
+        | crate::hir::HirFixtureValueKind::Array => Expr::StringLiteral {
+            value: field.value.clone(),
+            span,
+        },
+    }
+}
+
+// Evaluates the simple row guards Wex can currently lower into snapshot HTML.
+fn fixture_matches_for_body_conditions(
+    fixture: &HirFixtureDecl,
+    for_node: &HirForNode,
+    binding: &str,
+) -> bool {
+    for node in &for_node.body.children {
+        let HirViewNode::If(if_node) = node else {
+            continue;
+        };
+        if !fixture_matches_condition(fixture, binding, &if_node.condition) {
+            return false;
+        }
+    }
+    true
+}
+
+// Evaluates `binding.field == "literal"` and `"literal" == binding.field`.
+fn fixture_matches_condition(fixture: &HirFixtureDecl, binding: &str, condition: &Expr) -> bool {
+    let Expr::Binary {
+        op, left, right, ..
+    } = condition
+    else {
+        return true;
+    };
+    if *op != BinaryOp::EqualEqual {
+        return true;
+    }
+    if let Some((field, literal)) = condition_field_literal(binding, left, right) {
+        return fixture
+            .fields
+            .iter()
+            .find(|fixture_field| fixture_field.name == field)
+            .map(|fixture_field| fixture_field.value == literal)
+            .unwrap_or(false);
+    }
+    if let Some((field, literal)) = condition_field_literal(binding, right, left) {
+        return fixture
+            .fields
+            .iter()
+            .find(|fixture_field| fixture_field.name == field)
+            .map(|fixture_field| fixture_field.value == literal)
+            .unwrap_or(false);
+    }
+    true
+}
+
+// Extracts the field and literal from `binding.field == "literal"`.
+fn condition_field_literal<'a>(
+    binding: &str,
+    field_expr: &'a Expr,
+    literal_expr: &'a Expr,
+) -> Option<(&'a str, &'a str)> {
+    let Expr::FieldAccess { base, field, .. } = field_expr else {
+        return None;
+    };
+    let Expr::Identifier(identifier) = base.as_ref() else {
+        return None;
+    };
+    if identifier.name != binding {
+        return None;
+    }
+    let Expr::StringLiteral { value, .. } = literal_expr else {
+        return None;
+    };
+    Some((field.name.as_str(), value.as_str()))
 }
 
 // Filters fixture declarations to those owned by a component.
@@ -748,9 +1045,19 @@ fn render_snapshot_template_node(node: &RenderNode) -> String {
             .map(|value| escape_html_text(&value))
             .unwrap_or_default(),
         RenderNodeKind::Element { tag } => {
+            if tag == "icon" {
+                return render_snapshot_icon_node(node);
+            }
+
             let mut html = String::new();
             html.push('<');
             html.push_str(tag);
+            html.push_str(" data-wex-node-id=\"");
+            html.push_str(&node.node_id.0.to_string());
+            html.push('"');
+            if node.staticness == Staticness::Interactive {
+                html.push_str(" data-wex-hydration=\"runtime-boundary\"");
+            }
             for attr in &node.attrs {
                 if matches!(attr.value, CheckedAttributeValue::EventHandler) || attr.name == "style"
                 {
@@ -776,6 +1083,33 @@ fn render_snapshot_template_node(node: &RenderNode) -> String {
             html
         }
     }
+}
+
+// Renders built-in Lucide-compatible icons inside keyed-list snapshot templates.
+fn render_snapshot_icon_node(node: &RenderNode) -> String {
+    let icon_name = node
+        .attrs
+        .iter()
+        .find(|attr| attr.name == "name")
+        .map(|attr| snapshot_attr_value_to_html(&attr.value))
+        .unwrap_or_default();
+
+    let mut html = String::new();
+    match icon_name.as_str() {
+        "plus" => {
+            html.push_str("<svg data-wex-node-id=\"");
+            html.push_str(&node.node_id.0.to_string());
+            html.push_str("\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">");
+            html.push_str("<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>");
+            html.push_str("</svg>");
+        }
+        _ => {
+            html.push_str("<span data-wex-node-id=\"");
+            html.push_str(&node.node_id.0.to_string());
+            html.push_str("\" aria-hidden=\"true\"></span>");
+        }
+    }
+    html
 }
 
 // Converts a checked attribute value into snapshot HTML text.

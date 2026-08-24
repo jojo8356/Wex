@@ -11,6 +11,7 @@
     inputPtr: 0,
     handlerResult: null,
     eventValue: "",
+    eventTarget: null,
   };
 
   const schemaVersion = "__WEX_SCHEMA_VERSION__";
@@ -198,6 +199,13 @@
     return "";
   }
 
+  function eventRowText() {
+    const row = state.eventTarget && state.eventTarget.closest && state.eventTarget.closest("[data-wex-key]");
+    if (!row) return "";
+    const heading = row.querySelector("h1,h2,h3,h4,h5,h6");
+    return String((heading || row).textContent || "").trim();
+  }
+
   function patchBatchFor(renderNodeId) {
     return (
       (state.patch && state.patch.b && state.patch.b.find((batch) => batch[2] === renderNodeId)) ||
@@ -237,6 +245,8 @@
         node.textContent = String(state.handlerResult);
       } else if (value === "$event_value") {
         node.textContent = state.eventValue;
+      } else if (value === "$event_row_text") {
+        node.textContent = eventRowText();
       } else {
         node.textContent = String(value);
       }
@@ -258,7 +268,9 @@
   }
 
   function siblingsExcept(parent, excludedNode) {
-    return [...parent.children].filter((node) => node !== excludedNode);
+    return [...parent.children].filter(
+      (node) => node !== excludedNode && node.dataset && node.dataset.wexKey != null,
+    );
   }
 
   function applyKeyedOp(templateNode, op) {
@@ -315,6 +327,163 @@
     return [payload];
   }
 
+  function dndBoard() {
+    return state.root && state.root.querySelector(".dndBoard");
+  }
+
+  function cardFromEvent(event) {
+    return event && event.target && event.target.closest && event.target.closest("[data-card-id]");
+  }
+
+  function columnFromEvent(event) {
+    return event && event.target && event.target.closest && event.target.closest(".listColumn");
+  }
+
+  function updateDndCounts(board) {
+    for (const column of board.querySelectorAll(".listColumn")) {
+      const count = column.querySelectorAll("[data-card-id]").length;
+      const badge = column.querySelector(".countBadge");
+      if (badge) badge.textContent = String(count);
+    }
+  }
+
+  function keyedTemplateForColumn(column) {
+    return column && column.querySelector('template[data-wex-repeat="keyed"]');
+  }
+
+  function cleanCardHtml(card) {
+    const clone = card.cloneNode(true);
+    clone.removeAttribute("aria-grabbed");
+    clone.classList.remove("draggingCard");
+    return clone.outerHTML;
+  }
+
+  function dragDropEntrypoint() {
+    return state.wasmExports && state.wasmExports[`${componentName}_drag_drop_keyed_list_descriptor`];
+  }
+
+  function dragDropPayload(sourceRenderNodeId, targetRenderNodeId, cardId, html = "") {
+    return `${sourceRenderNodeId}\n${targetRenderNodeId}\n${cardId}\n${html}`;
+  }
+
+  function readMemoryText(pointer, length) {
+    if (typeof pointer !== "number") return "";
+    try {
+      const memory = state.wasmMemory;
+      if (!memory) return "";
+      return new TextDecoder().decode(new Uint8Array(memory.buffer, pointer, length));
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function applyDragDropDescriptor(sourceTemplate, targetTemplate, cardId, html = "") {
+    const entrypoint = dragDropEntrypoint();
+    if (!entrypoint || !sourceTemplate || !targetTemplate) return false;
+    const encodedPayload = writeStringPayload(
+      dragDropPayload(sourceTemplate.dataset.wexNodeId, targetTemplate.dataset.wexNodeId, cardId, html),
+    );
+    if (!encodedPayload) return false;
+    const descriptor = entrypoint(encodedPayload[0], encodedPayload[1]);
+    if (!descriptor) return false;
+    const tuple = new Uint32Array(state.wasmMemory.buffer, descriptor, 4);
+    const payload = readMemoryText(tuple[2], tuple[3]);
+    return payload
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const separator = line.indexOf("\t");
+        if (separator < 1) return false;
+        const renderNodeId = Number(line.slice(0, separator));
+        const compactPayload = line.slice(separator + 1);
+        try {
+          return adapter.dom_apply_keyed_list_patch(renderNodeId, 0, JSON.parse(compactPayload), 0);
+        } catch (_) {
+          return false;
+        }
+      })
+      .some(Boolean);
+  }
+
+  function attachDndBoard() {
+    const board = dndBoard();
+    if (!board || board.dataset.wexDndReady === "true") return false;
+    board.dataset.wexDndReady = "true";
+
+    board.addEventListener("dragstart", (event) => {
+      const card = cardFromEvent(event);
+      if (!card) return;
+      board.dataset.wexDraggingCard = card.dataset.cardId || "";
+      card.setAttribute("aria-grabbed", "true");
+      card.classList.add("draggingCard");
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", card.dataset.cardId || "");
+      }
+    });
+
+    board.addEventListener("dragend", () => {
+      const card = board.querySelector('[aria-grabbed="true"]');
+      if (card) {
+        card.removeAttribute("aria-grabbed");
+        card.classList.remove("draggingCard");
+      }
+      for (const column of board.querySelectorAll("[data-wex-drag-over]")) {
+        column.removeAttribute("data-wex-drag-over");
+        column.classList.remove("dropTarget");
+      }
+      delete board.dataset.wexDraggingCard;
+    });
+
+    board.addEventListener("dragover", (event) => {
+      const column = columnFromEvent(event);
+      if (!column) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      for (const candidate of board.querySelectorAll("[data-wex-drag-over]")) {
+        if (candidate !== column) {
+          candidate.removeAttribute("data-wex-drag-over");
+          candidate.classList.remove("dropTarget");
+        }
+      }
+      column.setAttribute("data-wex-drag-over", "true");
+      column.classList.add("dropTarget");
+    });
+
+    board.addEventListener("dragleave", (event) => {
+      const column = columnFromEvent(event);
+      if (column && !column.contains(event.relatedTarget)) {
+        column.removeAttribute("data-wex-drag-over");
+        column.classList.remove("dropTarget");
+      }
+    });
+
+    board.addEventListener("drop", (event) => {
+      const column = columnFromEvent(event);
+      if (!column) return;
+      event.preventDefault();
+      column.removeAttribute("data-wex-drag-over");
+      column.classList.remove("dropTarget");
+
+      const dataTransferId = event.dataTransfer && event.dataTransfer.getData("text/plain");
+      const cardId = dataTransferId || board.dataset.wexDraggingCard;
+      if (!cardId) return;
+
+      const card = board.querySelector(`[data-card-id="${CSS.escape(cardId)}"]`);
+      const sourceColumn = card && card.closest(".listColumn");
+      if (!card || !sourceColumn || sourceColumn === column) return;
+
+      const cardHtml = cleanCardHtml(card);
+      const sourceTemplate = keyedTemplateForColumn(sourceColumn);
+      const targetTemplate = keyedTemplateForColumn(column);
+      if (!applyDragDropDescriptor(sourceTemplate, targetTemplate, cardId, cardHtml)) return;
+      updateDndCounts(board);
+    });
+
+    updateDndCounts(board);
+    return true;
+  }
+
   const adapter = {
     schema_version: schemaVersion,
     component_name: componentName,
@@ -345,13 +514,27 @@
         options.wasmMemory ||
         (state.wasmExports && state.wasmExports.memory) ||
         globalThis.__WEX_WASM_MEMORY;
-      state.runtime = options.runtime || await loadJson(options.runtimeUrl || defaultRuntimeUrl);
-      state.patch = options.patch || await loadJson(options.patchUrl || defaultPatchUrl);
+      if (state.wasmExports && typeof state.wasmExports.wex_component_runtime_state_init === "function") {
+        state.wasmExports.wex_component_runtime_state_init();
+      }
+      if (options.runtime) {
+        state.runtime = options.runtime;
+      } else {
+        state.runtime = await loadJson(options.runtimeUrl || defaultRuntimeUrl);
+      }
+      if (options.patch) {
+        state.patch = options.patch;
+      } else if ((options.patchUrl || defaultPatchUrl) === (options.runtimeUrl || defaultRuntimeUrl)) {
+        state.patch = state.runtime;
+      } else {
+        state.patch = await loadJson(options.patchUrl || defaultPatchUrl);
+      }
 
       for (const binding of state.runtime.l || state.runtime.listener_bindings || []) {
         const listener = listenerTuple(binding);
         adapter.listener_attach(listener[0], listener[1]);
       }
+      attachDndBoard();
       return adapter;
     },
 
@@ -390,6 +573,7 @@
 
       const handler = async (event) => {
         state.eventValue = eventTargetValue(event);
+        state.eventTarget = event.target;
         const dispatchIndex = dispatchIndexFor(renderNodeId, event.type);
         if (dispatchIndex < 0) return;
         await adapter.wasm_ensure_ready(0);
@@ -415,7 +599,7 @@
 
     dom_apply_keyed_list_patch(renderNodeId, keyTypeId = 0, payload = [], payloadLength = 0) {
       const node = nodeById(renderNodeId);
-      const keyedList = (state.patch && state.patch.k || []).find(
+      const keyedList = (state.patch && (state.patch.pk || state.patch.k) || []).find(
         (candidate) => candidate[1] === renderNodeId,
       );
       if (!node || !keyedList) return false;

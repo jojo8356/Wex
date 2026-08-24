@@ -4,9 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "search:index": "python3 scripts/wex_search_index.py build",
+    "search": "python3 scripts/wex_search_index.py search",
     "benchmark:browser:setup": "playwright install chromium",
     "benchmark:browser:wex": "node _bmad-output/benchmark-runs/lazy-host-adapter-loading-2026-08-06/harness/collect-browser-metrics.mjs --runs 2",
-    "benchmark:official": "node benchmarks/official/run-official-benchmarks.mjs"
+    "benchmark:official": "node benchmarks/official/run-official-benchmarks.mjs",
+    "test:playwright:wexboard": "node tests/playwright/wex-app-test-runner.mjs --spec tests/playwright/wexboard.playwright.json",
+    "test:playwright:wexboard:acceptance": "node tests/playwright/wex-app-test-runner.mjs --spec tests/playwright/wexboard.acceptance.playwright.json"
   },
   "devDependencies": {
     "playwright": "^1.55.0"

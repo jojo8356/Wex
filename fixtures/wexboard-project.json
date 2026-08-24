@@ -1,0 +1,49 @@
+{
+  "site": "https://wex.dev",
+  "routes": [
+    {
+      "path": "/",
+      "source": "WexBoard.wex"
+    },
+    {
+      "path": "/cards/card-1",
+      "source": "WexBoardCard1.wex"
+    },
+    {
+      "path": "/cards/card-2",
+      "source": "WexBoardCard2.wex"
+    },
+    {
+      "path": "/cards/card-3",
+      "source": "WexBoardCard3.wex"
+    },
+    {
+      "path": "/cards/card-4",
+      "source": "WexBoardCard4.wex"
+    },
+    {
+      "path": "/cards/card-5",
+      "source": "WexBoardCard5.wex"
+    },
+    {
+      "path": "/cards/card-6",
+      "source": "WexBoardCard6.wex"
+    },
+    {
+      "path": "/tasks/new/backlog",
+      "source": "WexBoardAddBacklog.wex"
+    },
+    {
+      "path": "/tasks/new/ready",
+      "source": "WexBoardAddReady.wex"
+    },
+    {
+      "path": "/tasks/new/doing",
+      "source": "WexBoardAddDoing.wex"
+    },
+    {
+      "path": "/tasks/new/done",
+      "source": "WexBoardAddDone.wex"
+    }
+  ]
+}

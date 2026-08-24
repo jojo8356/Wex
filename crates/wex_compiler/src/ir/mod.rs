@@ -1,5 +1,5 @@
 use crate::{
-    ast::{InlineStyleBlock, StyleSheet},
+    ast::{InlineStyleBlock, StyleSheet, TokenDecl},
     check::{CheckedExpr, HandlerBinding},
     syntax::SourceSpan,
 };
@@ -22,6 +22,8 @@ pub struct RenderComponent {
     pub root: RenderNode,
     /// Optional scoped stylesheet.
     pub styles: Option<StyleSheet>,
+    /// Design tokens available to CSS emission.
+    pub tokens: Vec<TokenDecl>,
     /// Optional SEO metadata.
     pub seo: Option<SeoMetadata>,
     /// Checked event handler bindings.

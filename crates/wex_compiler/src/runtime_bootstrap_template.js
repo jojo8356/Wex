@@ -26,14 +26,19 @@ function detach() {
   }
 }
 
+function documentUrl(value) {
+  if (!value) return value;
+  return new URL(value, document.baseURI).toString();
+}
+
 function boot() {
   if (booting) return booting;
-  booting = import(script.dataset.wexHost).then(() => (
+  booting = import(documentUrl(script.dataset.wexHost)).then(() => (
     globalThis.__WEX_BROWSER_HOST_ADAPTER__.bootstrap({
       root: document,
-      wasmUrl: script.dataset.wexWasm,
-      runtimeUrl: script.dataset.wexRuntime,
-      patchUrl: script.dataset.wexPatch,
+      wasmUrl: documentUrl(script.dataset.wexWasm),
+      runtimeUrl: documentUrl(script.dataset.wexRuntime),
+      patchUrl: documentUrl(script.dataset.wexPatch),
     })
   ));
   return booting;

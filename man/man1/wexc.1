@@ -271,6 +271,24 @@ Use
 .B client component
 for reusable pieces inside a page.
 State and future action/event blocks belong inside pages or components, not as new top-level language style.
+Large pages should keep one primary
+.I Page.wex
+route entry and move support declarations into explicit companion files such as
+.IR Page.types.wex ,
+.IR Page.fixtures.wex ,
+.IR Page.tokens.wex ,
+.IR Page.events.wex ,
+.IR Page.components.wex ,
+and
+.IR Page.styles.wex .
+The primary page imports the companion files it needs with local
+.B import
+declarations.
+Design token files use
+.B tokens Page
+blocks. Scoped and inline CSS can reference declared tokens with
+.BR token(name.path) ;
+the CSS emitter validates those references and emits CSS custom properties.
 Views use direct HTML-like element calls, explicit control flow, typed attributes, scoped CSS, inline style blocks, and optional Tailwind-compatible class adapters.
 .P
 Example:

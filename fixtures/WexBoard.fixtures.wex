@@ -1,0 +1,17 @@
+fixture WexBoard lists table {
+  id	title	count	addLabel	addHref	openLabel;
+  "list-1"	"Backlog"	2	"Add backlog card"	"/tasks/new/backlog/"	"Open backlog card details";
+  "list-2"	"Ready"	2	"Add ready card"	"/tasks/new/ready/"	"Open ready card details";
+  "list-3"	"Doing"	1	"Add doing card"	"/tasks/new/doing/"	"Open doing card details";
+  "list-4"	"Done"	1	"Add done card"	"/tasks/new/done/"	"Open done card details";
+}
+
+fixture WexBoard cards table {
+  id	listId	title	description	assignee	priority	label	checklistSummary	detailHref	dueLabel	dueDate	archived;
+  "card-1"	"list-1"	"Map board fixtures"	"Seed cards, labels, owners, and delivery signals for the WexBoard demo."	"Amelia"	"P1"	"Compiler"	"2/4"	"/cards/card-1/"	"Aug 13"	None	false;
+  "card-2"	"list-1"	"Draft card drawer"	"Show the selected card context without adding unsupported routing or modals."	"Sally"	"P2"	"UX"	"1/3"	"/cards/card-2/"	"Aug 14"	None	false;
+  "card-3"	"list-2"	"Wire filter input"	"Keep the browser input state visible so host adapter changes are testable."	"Amelia"	"P1"	"Runtime"	"3/3"	"/cards/card-3/"	"Aug 15"	None	false;
+  "card-4"	"list-2"	"Acceptance screenshot"	"Capture a stable browser proof for smoke and acceptance runs."	"Murat"	"P2"	"QA"	"0/2"	"/cards/card-4/"	"Aug 16"	None	false;
+  "card-5"	"list-3"	"Polish board layout"	"Make the board scan like a compact Trello workspace on desktop and mobile."	"Sally"	"P1"	"Design"	"4/5"	"/cards/card-5/"	"Aug 17"	None	false;
+  "card-6"	"list-4"	"Ship WexBoard slice"	"Build, strict-verify, and keep the MVP inside Wex core capabilities."	"Jojokes"	"P0"	"Release"	"5/5"	"/cards/card-6/"	"Done"	None	false;
+}

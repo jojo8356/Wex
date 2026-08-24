@@ -1,0 +1,43 @@
+import "./WexBoard.tokens.wex"
+import "./WexBoard.styles.wex"
+
+page WexBoardCard3 {
+  view {
+    section(class: "detailRoute", aria-label: "Wire filter input details") {
+      div(class: "detailHeader") {
+        a(class: "secondaryButton", href: "/", aria-label: "Back to board") {
+          text("Back to board")
+        }
+        span(class: "countBadge") -> text("Ready")
+      }
+      div(class: "detailBody") {
+        div(class: "detailHero") {
+          div(class: "cardMeta") {
+            span(class: "labelBadge") -> text("Runtime")
+            span(class: "priorityBadge") -> text("P1")
+          }
+          h2 -> text("Wire filter input")
+          p(class: "detailLead") -> text("Keep the browser input state visible so host adapter changes are testable.")
+        }
+        div(class: "detailGrid") {
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Owner")
+            strong -> text("Amelia")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Due")
+            strong -> text("Aug 15")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Checklist")
+            strong -> text("3/3")
+          }
+        }
+        div(class: "detailPanel") {
+          p(class: "eyebrow") -> text("Task context")
+          p(class: "mutedText") -> text("Bind the filter input through the generated runtime path and keep its reflected value visible so smoke and acceptance tests can prove browser-host state updates still work.")
+        }
+      }
+    }
+  }
+}

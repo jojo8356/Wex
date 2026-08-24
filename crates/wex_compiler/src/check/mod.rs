@@ -225,7 +225,19 @@ fn validate_fixture_value(
     type_table: &TypeTable,
 ) -> Result<(), Diagnostic> {
     if let Some(inner) = option_inner_type(expected_type) {
+        if field.value_kind == HirFixtureValueKind::None {
+            return Ok(());
+        }
         return validate_fixture_value(field, inner, path, type_table);
+    }
+
+    if field.value_kind == HirFixtureValueKind::None {
+        return Err(Diagnostic::fixture_type_mismatch(
+            field.span,
+            path,
+            expected_type,
+            fixture_kind_name(&field.value_kind),
+        ));
     }
 
     if let Some(inner) = array_inner_type(expected_type) {
@@ -273,6 +285,7 @@ fn validate_fixture_value(
         HirFixtureValueKind::String => "String",
         HirFixtureValueKind::Int => "Int",
         HirFixtureValueKind::Bool => "Bool",
+        HirFixtureValueKind::None => "None",
         HirFixtureValueKind::Object => "Object",
         HirFixtureValueKind::Array => "Array",
     };
@@ -318,6 +331,7 @@ fn fixture_kind_name(kind: &HirFixtureValueKind) -> &'static str {
         HirFixtureValueKind::String => "String",
         HirFixtureValueKind::Int => "Int",
         HirFixtureValueKind::Bool => "Bool",
+        HirFixtureValueKind::None => "None",
         HirFixtureValueKind::Object => "Object",
         HirFixtureValueKind::Array => "Array",
     }

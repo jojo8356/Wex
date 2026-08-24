@@ -1,0 +1,32 @@
+{
+  "schema_version": "wex.playwright-spec.v1",
+  "name": "WexBoard smoke",
+  "source": "fixtures/WexBoard.wex",
+  "route": "/",
+  "steps": [
+    {
+      "action": "expectVisible",
+      "target": { "text": "WexBoard" }
+    },
+    {
+      "action": "expectCount",
+      "target": { "css": "[data-wex-repeat=\"keyed\"][data-wex-key-type=\"CardId\"]" },
+      "count": 4
+    },
+    {
+      "action": "expectVisible",
+      "target": { "role": "textbox", "name": "Filter cards" }
+    },
+    {
+      "action": "expectVisible",
+      "target": { "text": "Ship WexBoard slice" }
+    },
+    {
+      "action": "screenshot",
+      "name": "wexboard-smoke"
+    },
+    {
+      "action": "expectNoBrowserErrors"
+    }
+  ]
+}

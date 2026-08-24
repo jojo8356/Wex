@@ -1,0 +1,45 @@
+import "./WexBoard.tokens.wex"
+import "./WexBoard.styles.wex"
+
+page WexBoardAddReady {
+  view {
+    section(class: "taskCreateRoute", aria-label: "Add task to Ready") {
+      div(class: "taskCreateShell") {
+        div(class: "detailHeader") {
+          a(class: "secondaryButton", href: "/", aria-label: "Back to board") {
+            text("Back to board")
+          }
+          span(class: "countBadge") -> text("Ready")
+        }
+        div(class: "detailHero") {
+          p(class: "eyebrow") -> text("New task")
+          h2 -> text("Add task to Ready")
+          p(class: "detailLead") -> text("Create the task from the Ready column context. The board route remains the default WexBoard page.")
+        }
+        form(class: "taskForm", action: "/", method: "get") {
+          label(class: "fieldGroup") {
+            span -> text("Title")
+            input(class: "fieldInput", name: "title", aria-label: "Task title")
+          }
+          label(class: "fieldGroup") {
+            span -> text("Column")
+            input(class: "fieldInput", name: "column", value: "Ready", aria-label: "Selected column")
+          }
+          label(class: "fieldGroup") {
+            span -> text("Description")
+            textarea(class: "fieldTextArea", name: "description", aria-label: "Task description") {
+            }
+          }
+          div(class: "formActions") {
+            a(class: "secondaryButton", href: "/", aria-label: "Cancel task creation") {
+              text("Cancel")
+            }
+            button(class: "primaryButton") {
+              text("Create task")
+            }
+          }
+        }
+      }
+    }
+  }
+}

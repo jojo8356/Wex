@@ -516,6 +516,45 @@ pub fn parse_keyed_list_rows_payload(
     Ok(rows)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Parsed drag/drop payload provided by the browser host boundary.
+pub struct DragDropKeyedListPayload<'a> {
+    /// Render node id of the source keyed-list template.
+    pub source_render_node_id: u32,
+    /// Render node id of the target keyed-list template.
+    pub target_render_node_id: u32,
+    /// Stable card key.
+    pub card_key: &'a str,
+    /// HTML row used for insert operations.
+    pub html_template: &'a str,
+}
+
+/// Parses host drag/drop payload text.
+pub fn parse_drag_drop_keyed_list_payload(
+    payload: &str,
+) -> Result<DragDropKeyedListPayload<'_>, ComponentDataInputError> {
+    let mut parts = payload.splitn(4, '\n');
+    let source_render_node_id = parts
+        .next()
+        .and_then(|value| value.parse::<u32>().ok())
+        .ok_or(ComponentDataInputError::MissingFieldSeparator)?;
+    let target_render_node_id = parts
+        .next()
+        .and_then(|value| value.parse::<u32>().ok())
+        .ok_or(ComponentDataInputError::MissingFieldSeparator)?;
+    let card_key = parts
+        .next()
+        .filter(|value| !value.is_empty())
+        .ok_or(ComponentDataInputError::EmptyKey)?;
+    let html_template = parts.next().unwrap_or("");
+    Ok(DragDropKeyedListPayload {
+        source_render_node_id,
+        target_render_node_id,
+        card_key,
+        html_template,
+    })
+}
+
 /// Maximum compact payload bytes stored in the generated descriptor buffer.
 pub const WEX_KEYED_LIST_PAYLOAD_CAP: usize = 4096;
 /// Shared descriptor `[node_id, key_type_id, payload_ptr, payload_len]`.
@@ -545,6 +584,63 @@ pub fn write_keyed_list_descriptor(
         ];
         Ok(core::ptr::addr_of!(WEX_KEYED_LIST_DESCRIPTOR) as *const u32 as u32)
     }
+}
+
+/// Computes a drag/drop move patch for two keyed-list state slots.
+pub fn drag_drop_keyed_list_descriptor_for_state(
+    source_render_node_id: u32,
+    source_rows: &[OwnedKeyedListItem],
+    target_render_node_id: u32,
+    target_rows: &[OwnedKeyedListItem],
+    payload: DragDropKeyedListPayload<'_>,
+) -> Option<(Vec<OwnedKeyedListItem>, Vec<OwnedKeyedListItem>, String)> {
+    if source_render_node_id == target_render_node_id {
+        return None;
+    }
+
+    let old_source_owned = source_rows.to_vec();
+    let old_source = old_source_owned
+        .iter()
+        .map(OwnedKeyedListItem::as_borrowed)
+        .collect::<Vec<_>>();
+    let next_source_owned = source_rows
+        .iter()
+        .filter(|row| row.key != payload.card_key)
+        .cloned()
+        .collect::<Vec<_>>();
+    let next_source = next_source_owned
+        .iter()
+        .map(OwnedKeyedListItem::as_borrowed)
+        .collect::<Vec<_>>();
+    let source_ops = diff_keyed_list(&old_source, &next_source).ok()?;
+    let source_payload = keyed_list_patch_payload_compact_json(&source_ops);
+
+    let old_target_owned = target_rows.to_vec();
+    let old_target = old_target_owned
+        .iter()
+        .map(OwnedKeyedListItem::as_borrowed)
+        .collect::<Vec<_>>();
+    let mut next_target_owned = target_rows
+        .iter()
+        .filter(|row| row.key != payload.card_key)
+        .cloned()
+        .collect::<Vec<_>>();
+    next_target_owned.push(OwnedKeyedListItem {
+        key: payload.card_key.to_string(),
+        html_template: payload.html_template.to_string(),
+    });
+    let next_target = next_target_owned
+        .iter()
+        .map(OwnedKeyedListItem::as_borrowed)
+        .collect::<Vec<_>>();
+    let target_ops = diff_keyed_list(&old_target, &next_target).ok()?;
+    let target_payload = keyed_list_patch_payload_compact_json(&target_ops);
+
+    let compact_payload = format!(
+        "{}\t{}\n{}\t{}",
+        source_render_node_id, source_payload, target_render_node_id, target_payload
+    );
+    Some((next_source_owned, next_target_owned, compact_payload))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1102,6 +1198,65 @@ pub extern "C" fn {descriptor_export}() -> u32 {{
             field = component_data_field_name(list)
         ));
     }
+    source.push_str(&drag_drop_descriptor_export_source(keyed_lists));
+    source
+}
+
+// Generates the component-level drag/drop export for keyed-list patches.
+fn drag_drop_descriptor_export_source(keyed_lists: &[WasmKeyedListPlan]) -> String {
+    if keyed_lists.is_empty() {
+        return String::new();
+    }
+
+    let component = component_export_prefix(&keyed_lists[0]);
+    let mut source = format!(
+        r#"
+#[no_mangle]
+pub extern "C" fn {component}_drag_drop_keyed_list_descriptor(
+    payload_ptr: u32,
+    payload_len: u32,
+) -> u32 {{
+    let payload = unsafe {{
+        core::slice::from_raw_parts(payload_ptr as *const u8, payload_len as usize)
+    }};
+    let Ok(payload) = core::str::from_utf8(payload) else {{
+        return 0;
+    }};
+    let Ok(payload) = parse_drag_drop_keyed_list_payload(payload) else {{
+        return 0;
+    }};
+    let mut state = component_runtime_state_mut();
+    let compact_payload: Option<String> = match (payload.source_render_node_id, payload.target_render_node_id) {{
+"#,
+        component = component
+    );
+
+    for source_list in keyed_lists {
+        for target_list in keyed_lists {
+            if source_list.render_node_id == target_list.render_node_id {
+                continue;
+            }
+            source.push_str(&format!(
+                "        ({source_render_node_id}, {target_render_node_id}) => {{\n            let source_rows = state.{source_field}.current.clone();\n            let target_rows = state.{target_field}.current.clone();\n            drag_drop_keyed_list_descriptor_for_state({source_render_node_id}, &source_rows, {target_render_node_id}, &target_rows, payload)\n                .map(|(next_source, next_target, compact_payload)| {{\n                    state.{source_field}.current = next_source;\n                    state.{target_field}.current = next_target;\n                    compact_payload\n                }})\n        }},\n",
+                source_render_node_id = source_list.render_node_id,
+                target_render_node_id = target_list.render_node_id,
+                source_field = component_data_field_name(source_list),
+                target_field = component_data_field_name(target_list)
+            ));
+        }
+    }
+
+    source.push_str(
+        r#"        _ => None,
+    };
+    let Some(compact_payload) = compact_payload else {
+        return 0;
+    };
+    write_keyed_list_descriptor(0, 0, &compact_payload).unwrap_or(0)
+}
+
+"#,
+    );
     source
 }
 

@@ -1,0 +1,453 @@
+style scoped {
+  boardShell {
+    background: token(color.appBackground);
+    color: token(color.text);
+    display: grid;
+    gap: token(space.3);
+    min-height: 100vh;
+    padding: token(space.4);
+  }
+
+  boardShell h1 {
+    line-height: 1.1;
+    margin: 0;
+  }
+
+  boardShell h2 {
+    line-height: 1.15;
+    margin: 0;
+  }
+
+  boardShell h3 {
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  boardShell p {
+    margin: 0;
+  }
+
+  boardHeader {
+    align-items: end;
+    display: grid;
+    gap: token(space.3);
+  }
+
+  titleGroup {
+    display: grid;
+    gap: token(space.1);
+  }
+
+  eyebrow {
+    color: token(color.accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  headerCopy {
+    color: token(color.textMuted);
+    max-width: 680px;
+  }
+
+  boardTools {
+    align-items: center;
+    display: grid;
+    gap: token(space.2);
+  }
+
+  filterInput {
+    background: token(color.surface);
+    border: 1px solid token(color.border);
+    border-radius: token(radius.2);
+    color: token(color.text);
+    min-height: 44px;
+    padding: 0 token(space.3);
+  }
+
+  filterInput:focus {
+    outline: 2px solid token(color.focus);
+    outline-offset: 2px;
+  }
+
+  filterPill {
+    align-items: center;
+    background: token(color.surface);
+    border-radius: token(radius.2);
+    display: flex;
+    gap: token(space.2);
+    min-height: 44px;
+    padding: 0 token(space.3);
+  }
+
+  boardStats {
+    display: grid;
+    gap: token(space.2);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  statItem {
+    background: token(color.surface);
+    border-radius: token(radius.2);
+    display: grid;
+    gap: token(space.1);
+    padding: token(space.3);
+  }
+
+  statItem strong {
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  runtimeProbe {
+    display: none;
+  }
+
+  lists {
+    align-items: start;
+    display: grid;
+    gap: token(space.3);
+  }
+
+  dndBoard {
+    display: grid;
+  }
+
+  listColumn {
+    align-content: start;
+    align-self: start;
+    background: token(color.surfaceMuted);
+    border-radius: token(radius.2);
+    display: grid;
+    gap: token(space.2);
+    grid-auto-rows: max-content;
+    padding: token(space.3);
+    box-shadow: 0 1px 2px token(color.shadow), 0 8px 24px token(color.shadowSoft);
+  }
+
+  dropTarget {
+    background: token(color.dropBackground);
+    outline: 2px solid token(color.focus);
+    outline-offset: 2px;
+  }
+
+  listHeader {
+    align-items: center;
+    display: grid;
+    gap: token(space.2);
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+  }
+
+  countBadge {
+    align-self: center;
+    background: token(color.badgeBackground);
+    border-radius: token(radius.1);
+    color: token(color.textMuted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    justify-self: start;
+    padding: 2px 8px;
+  }
+
+  listHeader h2 {
+    justify-self: center;
+    text-align: center;
+  }
+
+  addCardButton {
+    align-items: center;
+    background: token(color.surface);
+    border: 0;
+    border-radius: token(radius.1);
+    color: token(color.text);
+    display: grid;
+    height: 40px;
+    justify-self: end;
+    line-height: 1;
+    padding: 0;
+    place-items: center;
+    text-decoration: none;
+    transition: transform 120ms ease, box-shadow 120ms ease;
+    width: 40px;
+    box-shadow: 0 1px 2px token(color.shadow);
+  }
+
+  addCardButton svg {
+    display: block;
+    height: 18px;
+    width: 18px;
+  }
+
+  addCardButton:hover {
+    box-shadow: 0 2px 4px token(color.shadow), 0 6px 18px token(color.shadowSoft);
+  }
+
+  addCardButton:active {
+    transform: scale(0.96);
+  }
+
+  addCardButton:focus {
+    outline: 2px solid token(color.focus);
+    outline-offset: 2px;
+  }
+
+  taskCard {
+    align-content: start;
+    align-self: start;
+    background: token(color.surface);
+    border-radius: token(radius.1);
+    display: grid;
+    gap: token(space.2);
+    padding: token(space.3);
+    box-shadow: 0 1px 2px token(color.shadow), 0 6px 18px token(color.shadowSoft);
+    cursor: grab;
+    transition: opacity 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+  }
+
+  taskCard:hover {
+    box-shadow: 0 2px 4px token(color.shadow), 0 10px 28px token(color.shadowSoft);
+  }
+
+  draggingCard {
+    cursor: grabbing;
+    opacity: 0.55;
+    transform: scale(0.98);
+  }
+
+  cardMeta {
+    align-items: center;
+    display: flex;
+    gap: token(space.1);
+  }
+
+  labelBadge {
+    background: token(color.labelBackground);
+    border-radius: token(radius.1);
+    color: token(color.labelText);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+  }
+
+  priorityBadge {
+    background: token(color.priorityBackground);
+    border-radius: token(radius.1);
+    color: token(color.priorityText);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+  }
+
+  cardFooter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: token(space.2);
+  }
+
+  primaryButton {
+    align-items: center;
+    background: token(color.primary);
+    border: 0;
+    border-radius: token(radius.1);
+    color: token(color.primaryText);
+    display: grid;
+    font-weight: 700;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 token(space.3);
+    text-decoration: none;
+    transition: transform 120ms ease, background 120ms ease;
+  }
+
+  primaryButton:hover {
+    background: token(color.primaryHover);
+  }
+
+  primaryButton:active {
+    transform: scale(0.96);
+  }
+
+  primaryButton:focus {
+    outline: 2px solid token(color.focus);
+    outline-offset: 2px;
+  }
+
+  secondaryButton {
+    align-items: center;
+    background: token(color.surface);
+    border-radius: token(radius.1);
+    color: token(color.text);
+    display: grid;
+    font-weight: 700;
+    min-height: 40px;
+    padding: 0 token(space.3);
+    text-decoration: none;
+    width: max-content;
+    box-shadow: 0 1px 2px token(color.shadow);
+  }
+
+  secondaryButton:focus {
+    outline: 2px solid token(color.focus);
+    outline-offset: 2px;
+  }
+
+  detailRoute {
+    background: token(color.appBackground);
+    color: token(color.text);
+    display: grid;
+    gap: token(space.4);
+    min-height: 100vh;
+    padding: token(space.4);
+  }
+
+  detailHeader {
+    align-items: center;
+    display: flex;
+    gap: token(space.2);
+    justify-content: space-between;
+  }
+
+  detailBody {
+    align-content: start;
+    display: grid;
+    gap: token(space.3);
+    margin: 0 auto;
+    max-width: 980px;
+  }
+
+  detailHero {
+    background: token(color.surface);
+    border-radius: token(radius.2);
+    display: grid;
+    gap: token(space.3);
+    padding: token(space.4);
+    box-shadow: 0 1px 2px token(color.shadow), 0 10px 32px token(color.shadowSoft);
+  }
+
+  detailHero h2 {
+    font-size: 34px;
+    text-wrap: balance;
+  }
+
+  detailLead {
+    color: token(color.textMuted);
+    font-size: 18px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  detailGrid {
+    display: grid;
+    gap: token(space.2);
+  }
+
+  detailPanel {
+    background: token(color.surface);
+    border-radius: token(radius.2);
+    display: grid;
+    gap: token(space.2);
+    padding: token(space.3);
+    box-shadow: 0 1px 2px token(color.shadow), 0 6px 18px token(color.shadowSoft);
+  }
+
+  detailPanel strong {
+    font-size: 20px;
+  }
+
+  taskCreateRoute {
+    background: token(color.appBackground);
+    color: token(color.text);
+    display: grid;
+    gap: token(space.4);
+    min-height: 100vh;
+    padding: token(space.4);
+  }
+
+  taskCreateShell {
+    align-content: start;
+    display: grid;
+    gap: token(space.3);
+    margin: 0 auto;
+    max-width: 760px;
+  }
+
+  taskForm {
+    background: token(color.surface);
+    border-radius: token(radius.2);
+    display: grid;
+    gap: token(space.3);
+    padding: token(space.4);
+    box-shadow: 0 1px 2px token(color.shadow), 0 10px 32px token(color.shadowSoft);
+  }
+
+  fieldGroup {
+    display: grid;
+    gap: token(space.1);
+  }
+
+  fieldGroup span {
+    color: token(color.textMuted);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  fieldInput {
+    background: token(color.surface);
+    border: 1px solid token(color.border);
+    border-radius: token(radius.1);
+    color: token(color.text);
+    min-height: 44px;
+    padding: 0 token(space.3);
+  }
+
+  fieldTextArea {
+    background: token(color.surface);
+    border: 1px solid token(color.border);
+    border-radius: token(radius.1);
+    color: token(color.text);
+    min-height: 128px;
+    padding: token(space.3);
+  }
+
+  fieldInput:focus {
+    outline: 2px solid token(color.focus);
+    outline-offset: 2px;
+  }
+
+  fieldTextArea:focus {
+    outline: 2px solid token(color.focus);
+    outline-offset: 2px;
+  }
+
+  formActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: token(space.2);
+    justify-content: end;
+  }
+
+  mutedText {
+    color: token(color.textMuted);
+  }
+
+  @media screen {
+    boardHeader {
+      grid-template-columns: minmax(0, 1fr) 320px;
+    }
+
+    boardTools {
+      justify-self: end;
+      width: 320px;
+    }
+
+    lists {
+      grid-template-columns: repeat(4, minmax(220px, 1fr));
+    }
+
+    detailGrid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

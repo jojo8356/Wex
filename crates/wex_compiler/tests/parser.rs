@@ -165,6 +165,36 @@ fn parses_page_with_internal_state_and_optional_element_parens() {
     assert!(json.contains(r#""states":[{"target":"count","type_name":"Int"}]"#));
 }
 
+// Test scenario: parses_compact_single_child_element_arrow.
+#[test]
+// Test helper: parses_compact_single_child_element_arrow.
+fn parses_compact_single_child_element_arrow() {
+    let source = SourceFile::new(
+        "CompactView.wex",
+        "page CompactView { state title: String = \"Hello\" view { article { h3 -> text(title) } } }",
+    );
+    let program = parse_source(&source).expect("compact child syntax should parse");
+    let Item::Page(page) = &program.items[0] else {
+        panic!("expected page declaration");
+    };
+    let ViewNode::Element(article) = &page.body.view.nodes[0] else {
+        panic!("expected article");
+    };
+    let ViewNode::Element(heading) = &article.children[0] else {
+        panic!("expected heading");
+    };
+
+    assert_eq!(heading.tag.name, "h3");
+    assert_eq!(heading.children.len(), 1);
+    assert!(
+        matches!(&heading.children[0], ViewNode::Text(text) if matches!(&text.value, Expr::Identifier(identifier) if identifier.name == "title"))
+    );
+
+    let json = emit_ast_json(&program);
+    assert!(json.contains(r#""tag":"h3""#));
+    assert!(json.contains(r#""kind":"text""#));
+}
+
 // Test scenario: rejects_more_than_one_page_per_file.
 #[test]
 // Test helper: rejects_more_than_one_page_per_file.
@@ -247,6 +277,145 @@ fn parses_nested_object_and_array_fixture_values() {
     let json = emit_ast_json(&program);
     assert!(json.contains(r#""value_node":{"kind":"object","fields":["#));
     assert!(json.contains(r#""value_node":{"kind":"array","items":["#));
+}
+
+// Test scenario: parses_fixture_array_declaration_as_multiple_fixtures.
+#[test]
+// Test helper: parses_fixture_array_declaration_as_multiple_fixtures.
+fn parses_fixture_array_declaration_as_multiple_fixtures() {
+    let source = SourceFile::new(
+        "FixtureArray.wex",
+        r#"fixture ProductList products = [{ id: "product-1" name: "One" }, { id: "product-2" name: "Two" }]"#,
+    );
+    let program = parse_source(&source).expect("fixture array should parse");
+
+    assert_eq!(program.items.len(), 2);
+    let Item::Fixture(first) = &program.items[0] else {
+        panic!("expected first fixture");
+    };
+    let Item::Fixture(second) = &program.items[1] else {
+        panic!("expected second fixture");
+    };
+    assert_eq!(first.fields[0].value.as_string(), "product-1");
+    assert_eq!(second.fields[0].value.as_string(), "product-2");
+}
+
+// Test scenario: parses_fixture_table_declaration_as_multiple_fixtures.
+#[test]
+// Test helper: parses_fixture_table_declaration_as_multiple_fixtures.
+fn parses_fixture_table_declaration_as_multiple_fixtures() {
+    let source = SourceFile::new(
+        "FixtureTable.wex",
+        r#"fixture ProductList products table {
+  id	name	stock	active;
+  "product-1"	"Keyboard"	12	true;
+  "product-2"	"Mouse"	7	false;
+}"#,
+    );
+    let program = parse_source(&source).expect("fixture table should parse");
+
+    assert_eq!(program.items.len(), 2);
+    let Item::Fixture(first) = &program.items[0] else {
+        panic!("expected first fixture");
+    };
+    let Item::Fixture(second) = &program.items[1] else {
+        panic!("expected second fixture");
+    };
+    assert_eq!(first.fields[0].name.name, "id");
+    assert_eq!(first.fields[0].value.as_string(), "product-1");
+    assert_eq!(first.fields[1].value.as_string(), "Keyboard");
+    assert!(matches!(first.fields[2].value, FixtureValue::Int(12, _)));
+    assert!(matches!(first.fields[3].value, FixtureValue::Bool(true, _)));
+    assert_eq!(second.fields[0].value.as_string(), "product-2");
+}
+
+// Test scenario: parses_top_level_scoped_style_file.
+#[test]
+// Test helper: parses_top_level_scoped_style_file.
+fn parses_top_level_scoped_style_file() {
+    let source = SourceFile::new(
+        "WexBoard.styles.wex",
+        r#"style scoped {
+  boardShell {
+    display: grid;
+  }
+}"#,
+    );
+    let program = parse_source(&source).expect("top-level style should parse");
+
+    assert_eq!(program.items.len(), 1);
+    let Item::Style(style) = &program.items[0] else {
+        panic!("expected style item");
+    };
+    assert_eq!(style.items.len(), 1);
+    let json = emit_ast_json(&program);
+    assert!(json.contains(r#""kind":"style""#));
+    assert!(json.contains(r#""selector":"boardShell""#));
+}
+
+// Test scenario: parses_design_token_sheet.
+#[test]
+// Test helper: parses_design_token_sheet.
+fn parses_design_token_sheet() {
+    let source = SourceFile::new(
+        "WexBoard.tokens.wex",
+        r#"tokens WexBoard {
+  space.1: 4px;
+  color.surface: white;
+}"#,
+    );
+    let program = parse_source(&source).expect("tokens should parse");
+
+    assert_eq!(program.items.len(), 1);
+    let Item::Tokens(tokens) = &program.items[0] else {
+        panic!("expected tokens item");
+    };
+    assert_eq!(tokens.component.name, "WexBoard");
+    assert_eq!(tokens.tokens[0].name, "space.1");
+    assert_eq!(tokens.tokens[0].value, "4px");
+    assert_eq!(tokens.tokens[1].name, "color.surface");
+    let json = emit_ast_json(&program);
+    assert!(json.contains(r#""kind":"tokens""#));
+    assert!(json.contains(r#""name":"space.1","value":"4px""#));
+}
+
+// Test scenario: parses_fixture_repeat_declaration_with_index_interpolation.
+#[test]
+// Test helper: parses_fixture_repeat_declaration_with_index_interpolation.
+fn parses_fixture_repeat_declaration_with_index_interpolation() {
+    let source = SourceFile::new(
+        "FixtureRepeat.wex",
+        r#"fixture ProductList products repeat 3 { id: "product-{index_1}" name: "Product {index}" }"#,
+    );
+    let program = parse_source(&source).expect("fixture repeat should parse");
+
+    assert_eq!(program.items.len(), 3);
+    let Item::Fixture(first) = &program.items[0] else {
+        panic!("expected first fixture");
+    };
+    let Item::Fixture(third) = &program.items[2] else {
+        panic!("expected third fixture");
+    };
+    assert_eq!(first.fields[0].value.as_string(), "product-1");
+    assert_eq!(first.fields[1].value.as_string(), "Product 0");
+    assert_eq!(third.fields[0].value.as_string(), "product-3");
+}
+
+// Test scenario: parses_option_fixture_values.
+#[test]
+// Test helper: parses_option_fixture_values.
+fn parses_option_fixture_values() {
+    let source = SourceFile::new(
+        "FixtureOption.wex",
+        r#"fixture ProductCard product { dueDate: Some("2026-08-18") archivedAt: None }"#,
+    );
+    let program = parse_source(&source).expect("fixture options should parse");
+    let Item::Fixture(fixture) = &program.items[0] else {
+        panic!("expected fixture");
+    };
+
+    assert_eq!(fixture.fields[0].value.as_string(), "2026-08-18");
+    assert!(matches!(fixture.fields[1].value, FixtureValue::None(_)));
 }
 
 // Test scenario: parses_state_decl.

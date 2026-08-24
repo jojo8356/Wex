@@ -54,7 +54,8 @@ use wex_compiler::{
     plan_static_wasm_loading_manifest, plan_tailwind, plan_wasm, plan_wasm_loading_manifest,
     plan_wex_mir, split_interactivity, validate_critical_css_budget,
     validate_host_boundary_call_budget, validate_initial_transfer_budget,
-    validate_wasm_size_budget, Diagnostic, Item, Program, ReportInputs, SourceFile, SourceSpan,
+    validate_wasm_size_budget, CheckedAttributeValue, Diagnostic, Item, Program, RenderComponent,
+    RenderNode, RenderNodeKind, ReportInputs, SourceFile, SourceSpan,
 };
 
 // Quality-lint function: main.
@@ -104,6 +105,9 @@ fn run(args: Vec<String>) -> Result<(), String> {
     }
     if first == "inspect" {
         return run_inspect(&args[1..]);
+    }
+    if first == "tree" || first == "three" {
+        return run_tree(&args[1..]);
     }
     if first == "verify" {
         return run_verify(&args[1..]);
@@ -261,6 +265,143 @@ fn run_inspect(args: &[String]) -> Result<(), String> {
         }
         _ => Err(usage.to_string()),
     }
+}
+
+// Quality-lint function: run_tree.
+fn run_tree(args: &[String]) -> Result<(), String> {
+    let usage = "Usage: wexc tree [--component <Name>] <path-to-file.wex>";
+    let mut component_name = None;
+    let mut source_path = None;
+    let mut index = 0;
+
+    while index < args.len() {
+        match args[index].as_str() {
+            "--component" => {
+                let Some(value) = args.get(index + 1) else {
+                    return Err(usage.to_string());
+                };
+                component_name = Some(value.as_str());
+                index += 2;
+            }
+            value if value.starts_with("--") => return Err(usage.to_string()),
+            value => {
+                if source_path.is_some() {
+                    return Err(usage.to_string());
+                }
+                source_path = Some(Path::new(value).to_path_buf());
+                index += 1;
+            }
+        }
+    }
+
+    let source_path = source_path.ok_or_else(|| usage.to_string())?;
+    let program = load_program_with_imports(&source_path)?;
+    let checked = check_or_abort(&program)?;
+    let typed = lower_checked_program_to_typed_ir(&checked);
+    let render = lower_program_to_render_ir_with_typed_ir(&program, &typed)
+        .map_err(|err| format!("Wex lowering failed: {}", err.message))?;
+    let components = select_tree_components(&render.components, component_name)?;
+    println!("{}", emit_component_tree(&components));
+    Ok(())
+}
+
+// Quality-lint function: select_tree_components.
+fn select_tree_components<'a>(
+    components: &'a [RenderComponent],
+    selected: Option<&str>,
+) -> Result<Vec<&'a RenderComponent>, String> {
+    if let Some(name) = selected {
+        let Some(component) = components.iter().find(|component| component.name == name) else {
+            return Err(format!("Wex tree failed: component `{name}` not found."));
+        };
+        return Ok(vec![component]);
+    }
+    Ok(components.iter().collect())
+}
+
+// Quality-lint function: emit_component_tree.
+fn emit_component_tree(components: &[&RenderComponent]) -> String {
+    let mut out = String::new();
+    for (index, component) in components.iter().enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        out.push_str("component ");
+        out.push_str(&component.name);
+        out.push('\n');
+        emit_tree_node(&mut out, &component.root, 0);
+    }
+    out
+}
+
+// Quality-lint function: emit_tree_node.
+fn emit_tree_node(out: &mut String, node: &RenderNode, depth: usize) {
+    out.push_str(&"  ".repeat(depth));
+    out.push_str("- ");
+    out.push_str(&tree_node_label(node));
+    out.push('\n');
+    for child in &node.children {
+        emit_tree_node(out, child, depth + 1);
+    }
+}
+
+// Quality-lint function: tree_node_label.
+fn tree_node_label(node: &RenderNode) -> String {
+    match &node.kind {
+        RenderNodeKind::Element { tag } => format!("{tag}{}", tree_attrs(node)),
+        RenderNodeKind::Text => format!("text({})", tree_text(node)),
+        RenderNodeKind::Fragment => "fragment".to_string(),
+        RenderNodeKind::Conditional => "if".to_string(),
+        RenderNodeKind::Repeated => tree_repeat_label(node),
+        RenderNodeKind::Match => "match".to_string(),
+    }
+}
+
+// Quality-lint function: tree_attrs.
+fn tree_attrs(node: &RenderNode) -> String {
+    let attrs = node
+        .attrs
+        .iter()
+        .filter(|attr| attr.name != "class" && attr.name != "style")
+        .map(|attr| format!(" {}={}", attr.name, tree_attr_value(&attr.value)))
+        .collect::<String>();
+    if attrs.is_empty() {
+        return String::new();
+    }
+    attrs
+}
+
+// Quality-lint function: tree_attr_value.
+fn tree_attr_value(value: &CheckedAttributeValue) -> String {
+    match value {
+        CheckedAttributeValue::ConstString(value) => format!("\"{}\"", value),
+        CheckedAttributeValue::ConstInt(value) => value.to_string(),
+        CheckedAttributeValue::ConstBool(value) => value.to_string(),
+        CheckedAttributeValue::EventHandler => "handler".to_string(),
+        CheckedAttributeValue::Expr { display, .. } => format!("{{{display}}}"),
+    }
+}
+
+// Quality-lint function: tree_text.
+fn tree_text(node: &RenderNode) -> String {
+    match node.text.as_ref() {
+        Some(CheckedAttributeValue::ConstString(value)) => format!("\"{}\"", value),
+        Some(CheckedAttributeValue::ConstInt(value)) => value.to_string(),
+        Some(CheckedAttributeValue::ConstBool(value)) => value.to_string(),
+        Some(CheckedAttributeValue::Expr { display, .. }) => format!("{{{display}}}"),
+        Some(CheckedAttributeValue::EventHandler) | None => String::new(),
+    }
+}
+
+// Quality-lint function: tree_repeat_label.
+fn tree_repeat_label(node: &RenderNode) -> String {
+    let Some(source) = &node.repeat_source else {
+        return "for".to_string();
+    };
+    format!(
+        "for {} in {} key {}",
+        source.item_binding, source.iterable, source.key_expr
+    )
 }
 
 // Quality-lint function: parse_u64_flag.
@@ -793,18 +934,47 @@ fn load_program_recursive(
         }
     }
 
-    let items = if keep_entry_items_first {
+    let mut items = if keep_entry_items_first {
         own_items.extend(imported_items);
         own_items
     } else {
         imported_items.extend(own_items);
         imported_items
     };
+    if keep_entry_items_first {
+        attach_imported_styles_to_page(&mut items);
+    }
 
     Ok(Program {
         items,
         span: program.span,
     })
+}
+
+// Quality-lint function: attach_imported_styles_to_page.
+fn attach_imported_styles_to_page(items: &mut Vec<Item>) {
+    let mut style_items = Vec::new();
+    items.retain(|item| {
+        if let Item::Style(style) = item {
+            style_items.extend(style.items.clone());
+            false
+        } else {
+            true
+        }
+    });
+    if style_items.is_empty() {
+        return;
+    }
+    if let Some(Item::Page(page)) = items.iter_mut().find(|item| matches!(item, Item::Page(_))) {
+        if let Some(style_scoped) = &mut page.body.style_scoped {
+            style_scoped.items.extend(style_items);
+        } else {
+            page.body.style_scoped = Some(wex_compiler::StyleSheet {
+                items: style_items,
+                span: page.span,
+            });
+        }
+    }
 }
 
 // Quality-lint function: empty_program.

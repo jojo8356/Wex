@@ -55,6 +55,7 @@ wexc build-project --config <wex-project.json> --out <dir> [--profile <dev|produ
 wexc verify [--strict] <dist-dir>
 wexc serve [--dir <dist-dir>] [--host <host>] [--port <port>]
 wexc inspect --emit <kind> [--component <Name>] <file.wex>
+wexc tree [--component <Name>] <file.wex>
 wexc init [--name <name>]
 wexc add [--dev] <package>@<version>
 wexc install [--frozen-lockfile]
@@ -127,6 +128,15 @@ wexc inspect --emit render-ir fixtures/ProductCard.wex
 wexc inspect --emit wex-mir --component ProductCard fixtures/ProductCard.wex
 wexc inspect --emit report --component ProductCard fixtures/ProductCard.wex
 ```
+
+`wexc tree` prints a human-readable component tree without CSS, scoped styles, inline style values, or class styling tokens.
+
+```sh
+wexc tree fixtures/WexBoard.wex
+wexc tree --component WexBoard fixtures/WexBoard.wex
+```
+
+`wexc three` is accepted as an alias for the same command.
 
 Supported `--emit` values:
 
@@ -209,9 +219,52 @@ Rule for pages:
 
 - use `page Name { ... }` for the main thing displayed by a route;
 - a file can contain at most one `page`;
+- keep one primary page file, then split supporting declarations into explicit companion files named after the page;
 - `state`, future `actions`, and future `Event[] events` blocks belong inside `page` or component bodies;
 - new code should not declare state or actions at top level;
 - `client component` is for reusable interactive pieces inside pages, not for the page entry itself.
+
+Recommended page layout:
+
+```text
+ClickCounter.wex
+ClickCounter.types.wex
+ClickCounter.fixtures.wex
+ClickCounter.events.wex
+ClickCounter.components.wex
+ClickCounter.styles.wex
+ClickCounter.tokens.wex
+```
+
+The main page imports only the files it needs:
+
+```wex
+import "./ClickCounter.types.wex"
+import "./ClickCounter.fixtures.wex"
+import "./ClickCounter.events.wex"
+import "./ClickCounter.tokens.wex"
+
+page ClickCounter {
+  state count: Int = 0
+
+  view {
+    h1 -> text("Click counter")
+    button(onClick: event => count += 1) {
+      text("Increment")
+    }
+    p -> text(count)
+  }
+}
+```
+
+Companion files keep large pages readable:
+
+- `<Page>.types.wex` for type aliases and data models;
+- `<Page>.fixtures.wex` for seed/test/demo data;
+- `<Page>.tokens.wex` for design tokens used by CSS;
+- `<Page>.events.wex` for reusable event blocks once event imports are stabilized;
+- `<Page>.components.wex` for page-local reusable components;
+- `<Page>.styles.wex` for extracted `style scoped` modules imported by the page.
 
 ```wex
 type Product = {
@@ -257,6 +310,46 @@ Rules:
 - `image`, when present for social previews, must be an absolute HTTP(S) URL.
 - project builds can derive canonical URLs from `--site` or project route configuration.
 
+## Design Tokens
+
+Design tokens centralize repeated CSS values such as spacing, colors, radii, and shadows. Put page-local tokens in `<Page>.tokens.wex` and import the file from the page entry.
+
+```wex
+tokens WexBoard {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+}
+```
+
+Use tokens from scoped or inline styles:
+
+```wex
+style scoped {
+  taskCard {
+    gap: token(space.1);
+  }
+
+  boardShell {
+    padding: token(space.3);
+  }
+}
+```
+
+The CSS planner validates every `token(...)` reference. Unknown tokens fail the build. Emitted CSS uses custom properties:
+
+```css
+:root {
+  --wex-space-1: 4px;
+  --wex-space-2: 8px;
+  --wex-space-3: 16px;
+}
+
+.taskCard {
+  gap: var(--wex-space-1);
+}
+```
+
 ## Components and Views
 
 Client components use a `view` block with direct HTML element calls.
@@ -281,6 +374,22 @@ client component ProductCard(product: Product, cart: CartActions) {
 ```
 
 Wex keeps the HTML structure visible to the compiler. This lets the compiler check accessibility, security, output size, SEO, hydration boundaries, and DOM patch plans.
+
+For elements with exactly one child, use `->` as compact syntax. It is equivalent to writing a block with one child.
+
+```wex
+h3 -> text(product.name)
+
+// Equivalent:
+h3 {
+  text(product.name)
+}
+
+article(class: "taskCard") {
+  h3 -> text(card.title)
+  p -> text(card.description)
+}
+```
 
 ## Conditions
 
@@ -337,6 +446,15 @@ page ProductList {
   }
 }
 ```
+
+Compiler rule: keyed repeated rows preserve their conditions and row payload expressions. A row like `h3 -> text(card.title)` produces the same keyed template and patch payload as `h3 { text(card.title) }`.
+
+Near-term compiler work for richer app surfaces:
+
+- real `Array<Card>` mutations from handlers;
+- localStorage-backed export/import primitives;
+- keyboard interaction contracts;
+- drag-and-drop events and payloads.
 
 The `key` expression gives Wex a stable identity for each row. The runtime can then move, insert, update, or delete DOM nodes without reloading the page or replacing the whole list.
 
@@ -528,7 +646,44 @@ fixture ProductList products { id: "product-42" name: "Real Product" }
 fixture ProductList products { id: "product-43" name: "Second Product" }
 ```
 
-The checker validates fixture shape against declared types, including required fields, unknown fields, scalar checks, nested objects, and arrays.
+For list-like targets, prefer one fixture array declaration.
+
+```wex
+fixture ProductList products = [
+  { id: "product-42" name: "Real Product" },
+  { id: "product-43" name: "Second Product" }
+]
+```
+
+For flat seed data, use `table` to keep rows compact. The first row declares fields and each following row must provide one value per field. Put one tab between columns for readable alignment.
+
+```wex
+fixture ProductList products table {
+  id	name	stock	active;
+  "product-1"	"Keyboard"	12	true;
+  "product-2"	"Mouse"	7	false;
+}
+```
+
+Use `repeat N` to generate deterministic sample rows. Strings can interpolate `{index}` as zero-based and `{index_1}` as one-based.
+
+```wex
+fixture ProductList products repeat 3 {
+  id: "product-{index_1}"
+  name: "Product {index}"
+}
+```
+
+Fixture values support nested objects, arrays, and explicit options.
+
+```wex
+fixture Board cards = [
+  { id: "card-1" title: "One" dueDate: Some("2026-08-18") },
+  { id: "card-2" title: "Two" dueDate: None }
+]
+```
+
+The checker validates fixture shape against declared types, including required fields, optional fields, unknown fields, scalar checks, nested objects, and arrays.
 
 ## Output Files
 

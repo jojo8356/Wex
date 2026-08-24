@@ -1,0 +1,43 @@
+import "./WexBoard.tokens.wex"
+import "./WexBoard.styles.wex"
+
+page WexBoardCard4 {
+  view {
+    section(class: "detailRoute", aria-label: "Acceptance screenshot details") {
+      div(class: "detailHeader") {
+        a(class: "secondaryButton", href: "/", aria-label: "Back to board") {
+          text("Back to board")
+        }
+        span(class: "countBadge") -> text("Ready")
+      }
+      div(class: "detailBody") {
+        div(class: "detailHero") {
+          div(class: "cardMeta") {
+            span(class: "labelBadge") -> text("QA")
+            span(class: "priorityBadge") -> text("P2")
+          }
+          h2 -> text("Acceptance screenshot")
+          p(class: "detailLead") -> text("Capture a stable browser proof for smoke and acceptance runs.")
+        }
+        div(class: "detailGrid") {
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Owner")
+            strong -> text("Murat")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Due")
+            strong -> text("Aug 16")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Checklist")
+            strong -> text("0/2")
+          }
+        }
+        div(class: "detailPanel") {
+          p(class: "eyebrow") -> text("Task context")
+          p(class: "mutedText") -> text("Preserve browser evidence for the board view, detail navigation, and drag/drop interactions so UI regressions are visible during acceptance runs.")
+        }
+      }
+    }
+  }
+}

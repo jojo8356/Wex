@@ -1,0 +1,8 @@
+seo WexBoard {
+  title: "WexBoard - Wex"
+  description: "A fast local-first board built with Wex."
+  canonical: "https://wex.dev/examples/wexboard"
+  lang: "en"
+  image: "https://wex.dev/og/wexboard.png"
+  sitemap: "/sitemap-index.xml"
+}

@@ -579,19 +579,24 @@ fn require_runtime_adapter_compact(value: &Value, component: &str) -> Result<(),
     }
 
     let listeners = array_at_path(value, "runtime_adapter_compact", &["l"])?;
-    let has_click_listener = listeners.iter().any(|listener| {
+    let has_lazy_listener = listeners.iter().any(|listener| {
         listener.as_array().is_some_and(|items| {
             items.first().and_then(Value::as_u64).is_some()
-                && items.get(1).and_then(Value::as_str) == Some("click")
+                && items.get(1).and_then(Value::as_str).is_some_and(|event| {
+                    matches!(
+                        event,
+                        "click" | "input" | "change" | "submit" | "pointerdown" | "focusin"
+                    )
+                })
                 && items
                     .get(2)
                     .and_then(Value::as_str)
-                    .is_some_and(|entrypoint| entrypoint.contains("_onClick_"))
+                    .is_some_and(|entrypoint| entrypoint.contains("_on"))
         })
     });
-    if !has_click_listener {
+    if !has_lazy_listener {
         return Err(
-            "Wex verify failed: artifact `runtime_adapter_compact` is missing a compact lazy click listener binding."
+            "Wex verify failed: artifact `runtime_adapter_compact` is missing a compact lazy listener binding."
                 .to_string(),
         );
     }
@@ -988,6 +993,7 @@ fn require_browser_host_adapter_js(text: &str, component: &str) -> Result<(), St
     for alternatives in [
         &[
             r#"schema_version:"wex.browser-host-adapter.v1""#,
+            r#"schema_version: "wex.browser-host-adapter.v1""#,
             r#"schemaVersion = "wex.browser-host-adapter.v1""#,
             "schema_version: wex.browser-host-adapter.v1",
         ][..],

@@ -46,6 +46,7 @@ impl<'a> Lexer<'a> {
                     self.push_single(TokenKind::Slash);
                 }
                 '@' => self.push_single(TokenKind::At),
+                '#' => self.push_single(TokenKind::Hash),
                 '{' => self.push_single(TokenKind::LeftBrace),
                 '}' => self.push_single(TokenKind::RightBrace),
                 '(' => self.push_single(TokenKind::LeftParen),
@@ -60,6 +61,9 @@ impl<'a> Lexer<'a> {
                     self.push_two(TokenKind::PlusEqual);
                 }
                 '+' => self.push_single(TokenKind::Plus),
+                '-' if self.peek_next_char() == Some('>') => {
+                    self.push_two(TokenKind::ThinArrow);
+                }
                 '!' => self.push_single(TokenKind::Bang),
                 '<' => self.push_single(TokenKind::Less),
                 '>' => self.push_single(TokenKind::Greater),

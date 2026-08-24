@@ -9,7 +9,7 @@ mod temp_source_support;
 
 use std::{fs, process::Command};
 
-use fixtures::fixture;
+use fixtures::{fixture, workspace_root};
 use json_fields::extract_u64_field;
 use temp_dir_support::temp_dir;
 use temp_source_support::temp_source;
@@ -176,14 +176,14 @@ fn build_command_production_profile_writes_only_public_runtime_artifacts() {
     assert!(out_dir.join("ProductCard.html").is_file());
     assert!(out_dir.join("ProductCard.css").is_file());
     assert!(out_dir.join("ProductCard.wasm").is_file());
-    assert!(out_dir.join("ProductCard.patchc.json").is_file());
+    assert!(!out_dir.join("ProductCard.patchc.json").exists());
     assert!(out_dir.join("ProductCard.runtimec.json").is_file());
     assert!(out_dir.join("wex.host.js").is_file());
     assert!(out_dir.join("wex.host.js.gz").is_file());
     assert!(out_dir.join("wex.host.js.br").is_file());
-    assert!(out_dir.join("wex.bootstrap.js").is_file());
-    assert!(out_dir.join("wex.bootstrap.js.gz").is_file());
-    assert!(out_dir.join("wex.bootstrap.js.br").is_file());
+    assert!(!out_dir.join("wex.bootstrap.js").exists());
+    assert!(!out_dir.join("wex.bootstrap.js.gz").exists());
+    assert!(!out_dir.join("wex.bootstrap.js.br").exists());
     assert!(out_dir.join("report.json").is_file());
     assert!(out_dir.join("sitemap-index.xml").is_file());
     assert!(!out_dir.join(".wex-wasm-build").exists());
@@ -200,16 +200,127 @@ fn build_command_production_profile_writes_only_public_runtime_artifacts() {
     assert!(report.contains(r#""patch_plan":"""#));
     assert!(report.contains(r#""wasm_loading_manifest":"""#));
     assert!(report.contains(r#""runtime_adapter":"""#));
-    assert!(report.contains(r#""patch_buffer_compact":"ProductCard.patchc.json""#));
+    assert!(report.contains(r#""patch_buffer_compact":"ProductCard.runtimec.json""#));
     assert!(report.contains(r#""runtime_adapter_compact":"ProductCard.runtimec.json""#));
     assert!(report.contains(r#""browser_host_adapter":"wex.host.js""#));
 
     let html = fs::read_to_string(out_dir.join("ProductCard.html")).expect("production html");
     let css = fs::read_to_string(out_dir.join("ProductCard.css")).expect("production css");
     assert!(!html.contains('\n'));
+    assert!(html.contains("data-wex-runtime-bootstrap=true"));
+    assert!(html.contains("data-wex-runtime=./ProductCard.runtimec.json"));
+    assert!(html.contains("data-wex-patch=./ProductCard.runtimec.json"));
+    assert!(!html.contains("src=./wex.bootstrap.js"));
+    assert!(!html.contains("type=module>>"));
+    assert!(html.contains("import(script.dataset.wexHost)"));
     assert!(!css.contains('\n'));
     assert!(!css.contains(" {\n"));
     assert!(css.contains(".productCard{"));
+
+    let runtime =
+        fs::read_to_string(out_dir.join("ProductCard.runtimec.json")).expect("compact runtime");
+    assert!(runtime.contains(r#""v":1"#));
+    assert!(runtime.contains(r#""b":["#));
+
+    let verify = Command::new(env!("CARGO_BIN_EXE_wexc"))
+        .arg("verify")
+        .arg("--strict")
+        .arg(&out_dir)
+        .output()
+        .expect("run wexc verify strict");
+    assert!(
+        verify.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verify.stderr)
+    );
+}
+
+#[test]
+// Quality-lint function: build_command_production_profile_fuses_full_host_manifests.
+fn build_command_production_profile_fuses_full_host_manifests() {
+    let source = workspace_root().join("benchmarks/official/wex/form-validation.wex");
+    let out_dir = temp_dir("wexc-build-fused-full-host");
+    let output = Command::new(env!("CARGO_BIN_EXE_wexc"))
+        .arg("build")
+        .arg("--profile")
+        .arg("production")
+        .arg("--out")
+        .arg(&out_dir)
+        .arg(&source)
+        .output()
+        .expect("run wexc build");
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(out_dir.join("NewsletterForm.runtimec.json").is_file());
+    assert!(!out_dir.join("NewsletterForm.patchc.json").exists());
+    assert!(out_dir.join("wex.bootstrap.js").is_file());
+    assert!(out_dir.join("wex.bootstrap.js.gz").is_file());
+    assert!(out_dir.join("wex.bootstrap.js.br").is_file());
+
+    let report = fs::read_to_string(out_dir.join("report.json")).expect("report");
+    assert!(report.contains(r#""patch_buffer_compact":"NewsletterForm.runtimec.json""#));
+    assert!(report.contains(r#""runtime_adapter_compact":"NewsletterForm.runtimec.json""#));
+
+    let html = fs::read_to_string(out_dir.join("NewsletterForm.html")).expect("html");
+    assert!(html.contains("src=./wex.bootstrap.js"));
+    assert!(html.contains("data-wex-runtime=./NewsletterForm.runtimec.json"));
+    assert!(html.contains("data-wex-patch=./NewsletterForm.runtimec.json"));
+    assert!(!html.contains("await import("));
+
+    let runtime =
+        fs::read_to_string(out_dir.join("NewsletterForm.runtimec.json")).expect("compact runtime");
+    assert!(runtime.contains(r#""d":[["#));
+    assert!(runtime.contains(r#""b":["#));
+
+    let verify = Command::new(env!("CARGO_BIN_EXE_wexc"))
+        .arg("verify")
+        .arg("--strict")
+        .arg(&out_dir)
+        .output()
+        .expect("run wexc verify strict");
+    assert!(
+        verify.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verify.stderr)
+    );
+}
+
+#[test]
+// Quality-lint function: build_command_production_profile_skips_empty_css.
+fn build_command_production_profile_skips_empty_css() {
+    let source = workspace_root().join("benchmarks/official/wex/input-counter.wex");
+    let out_dir = temp_dir("wexc-build-empty-css-production");
+    let output = Command::new(env!("CARGO_BIN_EXE_wexc"))
+        .arg("build")
+        .arg("--profile")
+        .arg("production")
+        .arg("--out")
+        .arg(&out_dir)
+        .arg(&source)
+        .output()
+        .expect("run wexc build");
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!out_dir.join("InputCounter.css").exists());
+    assert!(!out_dir.join("InputCounter.css.gz").exists());
+    assert!(!out_dir.join("InputCounter.css.br").exists());
+
+    let html = fs::read_to_string(out_dir.join("InputCounter.html")).expect("html");
+    assert!(!html.contains(r#"<link rel="stylesheet""#));
+
+    let report = fs::read_to_string(out_dir.join("report.json")).expect("report");
+    assert!(report.contains(r#""css":"""#));
+    assert!(report.contains(r#""css_bytes":0"#));
+    assert!(report.contains(r#""critical_css_bytes":0"#));
+    assert!(report.contains(r#""render_blocking_css_bytes":0"#));
 
     let verify = Command::new(env!("CARGO_BIN_EXE_wexc"))
         .arg("verify")

@@ -1,6 +1,6 @@
 use crate::ir::{
     CheckedAttributeValue, ClassBinding, Escaping, RenderComponent, RenderNode, RenderNodeKind,
-    SeoMetadata, Staticness,
+    RepeatSnapshotRow, SeoMetadata, Staticness,
 };
 
 // Quality-lint const: RUNTIME_BOOTSTRAP_TEMPLATE.
@@ -57,7 +57,10 @@ pub enum HtmlNodeKind {
     /// Text node, optionally wrapped for runtime addressability.
     Text { value: String, addressable: bool },
     /// Template marker used for keyed repeated content.
-    RepeatedTemplate { key_type: String },
+    RepeatedTemplate {
+        key_type: String,
+        snapshot_rows: Vec<RepeatSnapshotRow>,
+    },
     /// Transparent container used for conditional and grouped content.
     Fragment,
 }
@@ -196,16 +199,24 @@ fn emit_runtime_bootstrap_tag(plan: &HtmlPlan, assets: &HtmlDocumentAssets) -> O
     let host_adapter_src = assets.host_adapter_src.as_ref()?;
     let runtime_bootstrap_src = assets.runtime_bootstrap_src.as_ref()?;
     let wasm_src = assets.wasm_src.as_ref()?;
-    let runtime_adapter_src = assets.runtime_adapter_src.as_ref()?;
-    let patch_buffer_src = assets.patch_buffer_src.as_ref()?;
-    Some(format!(
-        r#"<script type="module" src="{runtime_bootstrap_src}" data-wex-runtime-bootstrap="true" data-wex-host="{host_adapter_src}" data-wex-wasm="{wasm_src}" data-wex-runtime="{runtime_adapter_src}" data-wex-patch="{patch_buffer_src}"></script>"#,
+    let mut script = format!(
+        r#"<script type="module" src="{runtime_bootstrap_src}" data-wex-runtime-bootstrap="true" data-wex-host="{host_adapter_src}" data-wex-wasm="{wasm_src}""#,
         runtime_bootstrap_src = escape_html_attr(runtime_bootstrap_src),
         host_adapter_src = escape_html_attr(host_adapter_src),
-        wasm_src = escape_html_attr(wasm_src),
-        runtime_adapter_src = escape_html_attr(runtime_adapter_src),
-        patch_buffer_src = escape_html_attr(patch_buffer_src)
-    ))
+        wasm_src = escape_html_attr(wasm_src)
+    );
+    if let Some(runtime_adapter_src) = &assets.runtime_adapter_src {
+        script.push_str(r#" data-wex-runtime=""#);
+        script.push_str(&escape_html_attr(runtime_adapter_src));
+        script.push('"');
+    }
+    if let Some(patch_buffer_src) = &assets.patch_buffer_src {
+        script.push_str(r#" data-wex-patch=""#);
+        script.push_str(&escape_html_attr(patch_buffer_src));
+        script.push('"');
+    }
+    script.push_str("></script>");
+    Some(script)
 }
 
 // Detects whether any planned node requires runtime hydration.
@@ -287,6 +298,11 @@ fn plan_node(node: &RenderNode) -> Result<HtmlNodePlan, HtmlEmitError> {
                 .as_ref()
                 .map(|key| key.type_name.clone())
                 .unwrap_or_else(|| "unknown".to_string()),
+            snapshot_rows: node
+                .repeat_source
+                .as_ref()
+                .map(|source| source.snapshot_rows.clone())
+                .unwrap_or_default(),
         },
         RenderNodeKind::Fragment | RenderNodeKind::Conditional | RenderNodeKind::Match => {
             HtmlNodeKind::Fragment
@@ -387,7 +403,10 @@ fn emit_node(node: &HtmlNodePlan) -> String {
             html.push_str("</span>");
             html
         }
-        HtmlNodeKind::RepeatedTemplate { key_type } => {
+        HtmlNodeKind::RepeatedTemplate {
+            key_type,
+            snapshot_rows,
+        } => {
             let mut html = String::new();
             html.push_str("<template data-wex-node-id=\"");
             html.push_str(&node.node_id.0.to_string());
@@ -396,9 +415,16 @@ fn emit_node(node: &HtmlNodePlan) -> String {
             html.push_str("\">");
             html.push_str(&node.children.iter().map(emit_node).collect::<String>());
             html.push_str("</template>");
+            for row in snapshot_rows {
+                html.push_str(&snapshot_row_html(row));
+            }
             html
         }
         HtmlNodeKind::Element { tag } => {
+            if tag == "icon" {
+                return emit_icon_node(node);
+            }
+
             let mut html = String::new();
             html.push('<');
             html.push_str(tag);
@@ -431,6 +457,33 @@ fn emit_node(node: &HtmlNodePlan) -> String {
     }
 }
 
+// Emits built-in Lucide-compatible icons as inline SVG with the node identity preserved.
+fn emit_icon_node(node: &HtmlNodePlan) -> String {
+    let icon_name = node
+        .attrs
+        .iter()
+        .find(|attr| attr.name == "name")
+        .map(|attr| attr.value.as_str())
+        .unwrap_or("");
+
+    let mut html = String::new();
+    match icon_name {
+        "plus" => {
+            html.push_str("<svg data-wex-node-id=\"");
+            html.push_str(&node.node_id.0.to_string());
+            html.push_str("\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">");
+            html.push_str("<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>");
+            html.push_str("</svg>");
+        }
+        _ => {
+            html.push_str("<span data-wex-node-id=\"");
+            html.push_str(&node.node_id.0.to_string());
+            html.push_str("\" aria-hidden=\"true\"></span>");
+        }
+    }
+    html
+}
+
 // Recognizes HTML void elements that must not receive closing tags.
 fn is_void_tag(tag: &str) -> bool {
     matches!(
@@ -450,6 +503,23 @@ fn is_void_tag(tag: &str) -> bool {
             | "track"
             | "wbr"
     )
+}
+
+// Emits one initial keyed row with the DOM key used by runtime patching.
+fn snapshot_row_html(row: &RepeatSnapshotRow) -> String {
+    let Some(insert_at) = row.html.find('>') else {
+        return row.html.clone();
+    };
+    if row.html[..insert_at].contains(" data-wex-key=") {
+        return row.html.clone();
+    }
+    let mut html = String::new();
+    html.push_str(&row.html[..insert_at]);
+    html.push_str(" data-wex-key=\"");
+    html.push_str(&escape_html_attr(&row.key));
+    html.push('"');
+    html.push_str(&row.html[insert_at..]);
+    html
 }
 
 // Escapes text-node content for HTML output.
@@ -483,10 +553,26 @@ fn emit_node_plan_json(json: &mut String, node: &HtmlNodePlan) {
             comma(json);
             field_bool(json, "addressable", *addressable);
         }
-        HtmlNodeKind::RepeatedTemplate { key_type } => {
+        HtmlNodeKind::RepeatedTemplate {
+            key_type,
+            snapshot_rows,
+        } => {
             field_str(json, "kind", "repeated_template");
             comma(json);
             field_str(json, "key_type", key_type);
+            comma(json);
+            json.push_str(r#""snapshot_rows":["#);
+            for (index, row) in snapshot_rows.iter().enumerate() {
+                if index > 0 {
+                    comma(json);
+                }
+                json.push('{');
+                field_str(json, "key", &row.key);
+                comma(json);
+                field_str(json, "html", &row.html);
+                json.push('}');
+            }
+            json.push(']');
         }
         HtmlNodeKind::Fragment => {
             field_str(json, "kind", "fragment");

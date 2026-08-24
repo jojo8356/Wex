@@ -11,6 +11,56 @@ use fixtures::fixture;
 use temp_source_support::temp_source;
 
 #[test]
+// Quality-lint function: tree_command_emits_style_free_component_architecture.
+fn tree_command_emits_style_free_component_architecture() {
+    let fixture = fixture("WexBoard.wex");
+    let output = Command::new(env!("CARGO_BIN_EXE_wexc"))
+        .arg("tree")
+        .arg(&fixture)
+        .output()
+        .expect("run wexc tree");
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).expect("stdout utf8");
+    assert!(stdout.contains("component WexBoard"));
+    assert!(stdout.contains("- section id=\"board\" aria-label=\"WexBoard demo\""));
+    assert!(stdout.contains("- section aria-label=\"Backlog\""));
+    assert!(stdout.contains("- for card in cards key card.id"));
+    assert!(stdout.contains("- h3"));
+    assert!(stdout.contains("- text({card.title})"));
+    assert!(stdout.contains("onClick=handler"));
+    assert!(!stdout.contains("boardShell"));
+    assert!(!stdout.contains("taskCard"));
+    assert!(!stdout.contains("style scoped"));
+    assert!(!stdout.contains("display:"));
+}
+
+#[test]
+// Quality-lint function: three_alias_emits_same_tree_command.
+fn three_alias_emits_same_tree_command() {
+    let fixture = fixture("WexBoard.wex");
+    let output = Command::new(env!("CARGO_BIN_EXE_wexc"))
+        .arg("three")
+        .arg("--component")
+        .arg("WexBoard")
+        .arg(&fixture)
+        .output()
+        .expect("run wexc three");
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).expect("stdout utf8");
+    assert!(stdout.starts_with("component WexBoard\n"));
+}
+
+#[test]
 // Quality-lint function: inspect_command_emits_name_graph_json.
 fn inspect_command_emits_name_graph_json() {
     let fixture = fixture("ProductCard.wex");

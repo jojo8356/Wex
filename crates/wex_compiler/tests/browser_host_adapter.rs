@@ -45,6 +45,8 @@ fn product_card_browser_host_adapter_declares_minimal_host_imports() {
     let keyed_adapter = shared_keyed_browser_host_adapter_js();
     assert!(keyed_adapter.contains("dom_apply_keyed_list_patch"));
     assert!(keyed_adapter.contains("TextEncoder"));
+    assert!(keyed_adapter.contains("_drag_drop_keyed_list_descriptor"));
+    assert!(!keyed_adapter.contains("appendChild(card)"));
 }
 
 // Test scenario: product_card_browser_host_adapter_uses_numeric_boundary_ids.
@@ -159,11 +161,15 @@ fn direct_browser_host_adapter_skips_manifests_and_patches_text() {
     let adapter = click_counter_direct_browser_host_adapter_js();
 
     assert!(adapter.contains("@wex-browser-host-adapter"));
-    assert!(adapter.contains("componentName = \"ClickCounter\""));
     assert!(!adapter.contains("loadJson"));
     assert!(!adapter.contains("runtimec.json"));
     assert!(!adapter.contains("patchc.json"));
     assert!(adapter.contains("ClickCounter_onClick_n1"));
+    assert!(
+        adapter.len() <= 4800,
+        "direct host adapter should stay specialized, found {} bytes",
+        adapter.len()
+    );
 
     let script = format!(
         r#"

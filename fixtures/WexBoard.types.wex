@@ -1,0 +1,26 @@
+type CardId = String @pattern("card-[0-9]+")
+type ListId = String @pattern("list-[0-9]+")
+type Label = { name: String color: String }
+type ChecklistItem = { id: String title: String complete: Bool }
+type BoardList = {
+  id: ListId
+  title: String
+  count: Int
+  addLabel: String
+  addHref: String
+  openLabel: String
+}
+type Card = {
+  id: CardId
+  listId: ListId
+  title: String
+  description: String
+  assignee: String
+  priority: String
+  label: String
+  checklistSummary: String
+  detailHref: String
+  dueLabel: String
+  dueDate: Option<String>
+  archived: Bool
+}

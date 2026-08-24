@@ -39,6 +39,38 @@ Use `page` for the primary route-level view. A source file can contain at most o
 State, future actions, and future event blocks belong inside the owning page or component body.
 New code must not declare state or actions at top level.
 
+Large pages should use explicit companion files named after the page. The main page stays the route entry and imports the supporting files it needs:
+
+```text
+Counter.wex
+Counter.types.wex
+Counter.fixtures.wex
+Counter.tokens.wex
+Counter.events.wex
+Counter.components.wex
+Counter.styles.wex
+```
+
+```wex
+import "./Counter.types.wex"
+import "./Counter.fixtures.wex"
+import "./Counter.tokens.wex"
+import "./Counter.events.wex"
+```
+
+`<Page>.types.wex` owns page data models, `<Page>.fixtures.wex` owns seed data, `<Page>.tokens.wex` owns design tokens, `<Page>.events.wex` owns reusable event declarations, `<Page>.components.wex` owns page-local reusable components, and `<Page>.styles.wex` owns extracted `style scoped` modules imported by the page.
+
+Design tokens use explicit page ownership and semicolon-terminated CSS values:
+
+```wex
+tokens Counter {
+  space.1: 4px;
+  space.2: 8px;
+}
+```
+
+`token(space.1)` in scoped or inline styles must resolve to a declared token and emits `var(--wex-space-1)` plus a `:root` custom property.
+
 ```wex
 page Counter {
   state count: Int = 0

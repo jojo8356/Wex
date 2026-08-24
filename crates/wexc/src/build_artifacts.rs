@@ -10,6 +10,7 @@ use lightningcss::{
     stylesheet::{MinifyOptions, ParserOptions, StyleSheet},
 };
 use minify_html::Cfg;
+use serde_json::Value;
 use wex_compiler::{
     build_wasm_plan, check_program, emit_bindings_json, emit_browser_host_adapter_js, emit_css,
     emit_deferred_css, emit_html_document_with_assets, emit_patch_buffer_compact_json,
@@ -204,7 +205,10 @@ pub(super) fn finalize_and_write_build_artifacts(
     validate_final_report(&artifacts.report)?;
     apply_shared_host_output(&mut artifacts.report, write_target, profile);
     apply_shared_host_capabilities(&mut artifacts.browser_host_adapter, write_target, profile);
-    let pruned_outputs = apply_build_profile_outputs(&mut artifacts.report, profile);
+    let mut pruned_outputs = apply_build_profile_outputs(&mut artifacts.report, profile);
+    apply_empty_css_output(artifacts, profile, &mut pruned_outputs);
+    apply_direct_host_manifest_pruning(artifacts, profile, &mut pruned_outputs);
+    apply_fused_manifest_output(&mut artifacts.report, profile, &mut pruned_outputs);
     write_build_artifacts_transactionally(
         out_dir,
         artifacts,
@@ -251,7 +255,7 @@ fn write_build_artifacts_transactionally(
             &staging_dir,
             &mut staged,
             &artifacts.report.outputs.html,
-            profile_html_artifact(profile, emit_build_html_document(artifacts)),
+            profile_html_artifact(profile, emit_profile_html_document(artifacts, profile)),
             "HTML",
         )?;
         if write_target.writes_sitemap() {
@@ -263,7 +267,7 @@ fn write_build_artifacts_transactionally(
                 "sitemap",
             )?;
         }
-        stage_artifact(
+        stage_optional_artifact(
             &staging_dir,
             &mut staged,
             &artifacts.report.outputs.css,
@@ -294,10 +298,10 @@ fn write_build_artifacts_transactionally(
             emit_patch_plan_json(&artifacts.patch),
             "patch plan",
         )?;
-        stage_artifact(
+        stage_optional_artifact(
             &staging_dir,
             &mut staged,
-            &artifacts.report.outputs.patch_buffer_compact,
+            &patch_buffer_artifact_output(artifacts),
             emit_patch_buffer_compact_json(&artifacts.patch),
             "compact patch buffer",
         )?;
@@ -328,7 +332,7 @@ fn write_build_artifacts_transactionally(
             &staging_dir,
             &mut staged,
             &artifacts.report.outputs.runtime_adapter_compact,
-            emit_runtime_adapter_compact_json(&artifacts.runtime_adapter),
+            emit_runtime_manifest_artifact(profile, artifacts)?,
             "compact runtime adapter",
         )?;
         stage_optional_artifact(
@@ -344,7 +348,7 @@ fn write_build_artifacts_transactionally(
         stage_optional_artifact(
             &staging_dir,
             &mut staged,
-            &runtime_bootstrap_output(&artifacts.report.outputs.browser_host_adapter),
+            &runtime_bootstrap_artifact_output(artifacts, profile),
             profile_js_artifact(profile, emit_runtime_bootstrap_js()),
             "runtime bootstrap",
         )?;
@@ -488,6 +492,7 @@ fn apply_shared_host_capabilities(
         return;
     }
     adapter.component_name = "wex".to_string();
+    adapter.direct_host = None;
     adapter.keyed_list_patch_required = true;
     adapter.wasm_memory_payload_required = true;
     if !adapter
@@ -533,6 +538,73 @@ fn apply_build_profile_outputs(report: &mut ReportPlan, profile: BuildProfile) -
     pruned_outputs
 }
 
+// Quality-lint function: apply_empty_css_output.
+fn apply_empty_css_output(
+    artifacts: &mut BuildArtifacts,
+    profile: BuildProfile,
+    pruned_outputs: &mut Vec<String>,
+) {
+    if profile != BuildProfile::Production || !emit_css(&artifacts.css).trim().is_empty() {
+        return;
+    }
+    push_pruned_output(pruned_outputs, &artifacts.report.outputs.css);
+    artifacts.report.outputs.css.clear();
+    artifacts.report.performance.initial_transfer.css_bytes = 0;
+    artifacts
+        .report
+        .performance
+        .initial_transfer
+        .critical_css_bytes = 0;
+    artifacts
+        .report
+        .performance
+        .loading
+        .render_blocking_css_bytes = 0;
+}
+
+// Quality-lint function: apply_direct_host_manifest_pruning.
+fn apply_direct_host_manifest_pruning(
+    artifacts: &mut BuildArtifacts,
+    profile: BuildProfile,
+    pruned_outputs: &mut Vec<String>,
+) {
+    if profile != BuildProfile::Production || artifacts.browser_host_adapter.direct_host.is_none() {
+        return;
+    }
+    push_pruned_output(
+        pruned_outputs,
+        &artifacts.report.outputs.patch_buffer_compact,
+    );
+    artifacts.report.outputs.patch_buffer_compact =
+        artifacts.report.outputs.runtime_adapter_compact.clone();
+}
+
+// Quality-lint function: apply_fused_manifest_output.
+fn apply_fused_manifest_output(
+    report: &mut ReportPlan,
+    profile: BuildProfile,
+    pruned_outputs: &mut Vec<String>,
+) {
+    if profile != BuildProfile::Production
+        || report.outputs.runtime_adapter_compact.is_empty()
+        || report.outputs.patch_buffer_compact.is_empty()
+    {
+        return;
+    }
+    if report.outputs.runtime_adapter_compact == report.outputs.patch_buffer_compact {
+        return;
+    }
+    push_pruned_output(pruned_outputs, &report.outputs.patch_buffer_compact);
+    report.outputs.patch_buffer_compact = report.outputs.runtime_adapter_compact.clone();
+}
+
+// Quality-lint function: push_pruned_output.
+fn push_pruned_output(pruned_outputs: &mut Vec<String>, output: &str) {
+    if !output.is_empty() && !pruned_outputs.iter().any(|existing| existing == output) {
+        pruned_outputs.push(output.to_string());
+    }
+}
+
 // Quality-lint function: remove_pruned_profile_outputs.
 fn remove_pruned_profile_outputs(out_dir: &Path, pruned_outputs: &[String]) -> Result<(), String> {
     for output in pruned_outputs {
@@ -576,12 +648,111 @@ fn emit_build_html_document(artifacts: &BuildArtifacts) -> String {
     emit_html_document_with_assets(&artifacts.html, &assets)
 }
 
+// Quality-lint function: emit_profile_html_document.
+fn emit_profile_html_document(artifacts: &BuildArtifacts, profile: BuildProfile) -> String {
+    let html = emit_build_html_document(artifacts);
+    if !should_inline_runtime_bootstrap(artifacts, profile) {
+        return html;
+    }
+    inline_runtime_bootstrap(
+        html,
+        profile_js_artifact(profile, emit_runtime_bootstrap_js()),
+    )
+}
+
+// Quality-lint function: should_inline_runtime_bootstrap.
+fn should_inline_runtime_bootstrap(artifacts: &BuildArtifacts, profile: BuildProfile) -> bool {
+    profile == BuildProfile::Production && artifacts.browser_host_adapter.direct_host.is_some()
+}
+
+// Quality-lint function: inline_runtime_bootstrap.
+fn inline_runtime_bootstrap(html: String, bootstrap_js: String) -> String {
+    let Some(script_start) = html.find("<script type=\"module\" src=") else {
+        return html;
+    };
+    let Some(relative_end) = html[script_start..].find("</script>") else {
+        return html;
+    };
+    let script_end = script_start + relative_end + "</script>".len();
+    let original = &html[script_start..script_end];
+    let Some(src_start) = original.find(" src=\"") else {
+        return html;
+    };
+    let src_value_start = src_start + " src=\"".len();
+    let Some(src_value_end_offset) = original[src_value_start..].find('"') else {
+        return html;
+    };
+    let src_attr_end = src_value_start + src_value_end_offset + 1;
+    let remaining_attrs = &original[src_attr_end..original.len() - "</script>".len()];
+    let mut replacement = String::new();
+    replacement.push_str(&original[..src_start]);
+    replacement.push_str(remaining_attrs.strip_suffix('>').unwrap_or(remaining_attrs));
+    replacement.push('>');
+    replacement.push_str(&bootstrap_js);
+    replacement.push_str("</script>");
+    html.replacen(original, &replacement, 1)
+}
+
 // Quality-lint function: runtime_bootstrap_output.
 fn runtime_bootstrap_output(host_adapter_output: &str) -> String {
     if host_adapter_output.is_empty() {
         return String::new();
     }
     host_adapter_output.replace(".host.js", ".bootstrap.js")
+}
+
+// Quality-lint function: runtime_bootstrap_artifact_output.
+fn runtime_bootstrap_artifact_output(artifacts: &BuildArtifacts, profile: BuildProfile) -> String {
+    if should_inline_runtime_bootstrap(artifacts, profile) {
+        return String::new();
+    }
+    runtime_bootstrap_output(&artifacts.report.outputs.browser_host_adapter)
+}
+
+// Quality-lint function: patch_buffer_artifact_output.
+fn patch_buffer_artifact_output(artifacts: &BuildArtifacts) -> String {
+    if !artifacts.report.outputs.patch_buffer_compact.is_empty()
+        && artifacts.report.outputs.patch_buffer_compact
+            == artifacts.report.outputs.runtime_adapter_compact
+    {
+        return String::new();
+    }
+    artifacts.report.outputs.patch_buffer_compact.clone()
+}
+
+// Quality-lint function: emit_runtime_manifest_artifact.
+fn emit_runtime_manifest_artifact(
+    profile: BuildProfile,
+    artifacts: &BuildArtifacts,
+) -> Result<String, String> {
+    let runtime = emit_runtime_adapter_compact_json(&artifacts.runtime_adapter);
+    if profile != BuildProfile::Production
+        || artifacts.report.outputs.runtime_adapter_compact
+            != artifacts.report.outputs.patch_buffer_compact
+    {
+        return Ok(runtime);
+    }
+    let patch = emit_patch_buffer_compact_json(&artifacts.patch);
+    fuse_runtime_and_patch_manifest(&runtime, &patch)
+}
+
+// Quality-lint function: fuse_runtime_and_patch_manifest.
+fn fuse_runtime_and_patch_manifest(runtime: &str, patch: &str) -> Result<String, String> {
+    let mut runtime_value = serde_json::from_str::<Value>(runtime)
+        .map_err(|err| format!("Cannot parse compact runtime manifest: {err}"))?;
+    let patch_value = serde_json::from_str::<Value>(patch)
+        .map_err(|err| format!("Cannot parse compact patch manifest: {err}"))?;
+    let runtime_object = runtime_value
+        .as_object_mut()
+        .ok_or_else(|| "Compact runtime manifest must be a JSON object.".to_string())?;
+    if let Some(buffers) = patch_value.get("b") {
+        runtime_object.insert("b".to_string(), buffers.clone());
+    }
+    if let Some(keyed_lists) = patch_value.get("k") {
+        runtime_object.insert("pk".to_string(), keyed_lists.clone());
+    }
+    serde_json::to_string(&runtime_value)
+        .map_err(|err| format!("Cannot serialize fused runtime manifest: {err}"))
 }
 
 // Quality-lint function: relative_artifact_url.

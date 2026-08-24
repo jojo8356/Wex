@@ -191,6 +191,8 @@ fn patch_value_for_state_mutation(handler: &WexMirHandler) -> String {
     };
     if mutation.state_type == "String" && mutation.value_expr == "event.target.value" {
         "$event_value".to_string()
+    } else if mutation.state_type == "String" && mutation.value_expr.contains('.') {
+        "$event_row_text".to_string()
     } else if mutation.state_type == "String" && !mutation.value_expr.is_empty() {
         mutation.value_expr.clone()
     } else {

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::{
     ast::{StyleDeclaration, StyleItem, StyleRule},
@@ -14,6 +14,8 @@ pub struct CssPlan {
     pub rules: Vec<CssRulePlan>,
     /// Inline styles attached to concrete render nodes.
     pub inline_styles: Vec<InlineStylePlan>,
+    /// Design tokens emitted as CSS custom properties.
+    pub tokens: Vec<CssTokenPlan>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +56,17 @@ pub struct InlineStylePlan {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Planned CSS custom property emitted from a Wex design token.
+pub struct CssTokenPlan {
+    /// Source token name such as `space.1`.
+    pub name: String,
+    /// CSS custom property name such as `--wex-space-1`.
+    pub css_var: String,
+    /// Resolved CSS value.
+    pub value: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 /// Error raised while planning or validating CSS output.
 pub struct CssEmitError {
     /// Human-readable CSS emission error.
@@ -72,6 +85,11 @@ impl CssEmitError {
 
 /// Builds a CSS plan and validates scoped class references against the render tree.
 pub fn plan_css(component: &RenderComponent) -> Result<CssPlan, CssEmitError> {
+    let tokens = plan_tokens(component);
+    let token_map = tokens
+        .iter()
+        .map(|token| (token.name.as_str(), token.css_var.as_str()))
+        .collect::<HashMap<_, _>>();
     let rules = component
         .styles
         .as_ref()
@@ -79,7 +97,7 @@ pub fn plan_css(component: &RenderComponent) -> Result<CssPlan, CssEmitError> {
             sheet
                 .items
                 .iter()
-                .map(plan_style_item)
+                .map(|item| plan_style_item(item, &token_map))
                 .collect::<Result<Vec<_>, _>>()
         })
         .transpose()?
@@ -91,7 +109,8 @@ pub fn plan_css(component: &RenderComponent) -> Result<CssPlan, CssEmitError> {
     Ok(CssPlan {
         component_name: component.name.clone(),
         rules,
-        inline_styles: collect_inline_styles(&component.root),
+        inline_styles: collect_inline_styles(&component.root, &token_map)?,
+        tokens,
     })
 }
 
@@ -115,6 +134,21 @@ pub fn emit_css_plan_json(plan: &CssPlan) -> String {
     }
     json.push(']');
     comma(&mut json);
+    json.push_str(r#""tokens":["#);
+    for (index, token) in plan.tokens.iter().enumerate() {
+        if index > 0 {
+            comma(&mut json);
+        }
+        json.push('{');
+        field_str(&mut json, "name", &token.name);
+        comma(&mut json);
+        field_str(&mut json, "css_var", &token.css_var);
+        comma(&mut json);
+        field_str(&mut json, "value", &token.value);
+        json.push('}');
+    }
+    json.push(']');
+    comma(&mut json);
     json.push_str(r#""inline_styles":["#);
     for (index, inline) in plan.inline_styles.iter().enumerate() {
         if index > 0 {
@@ -133,6 +167,7 @@ pub fn emit_css_plan_json(plan: &CssPlan) -> String {
 /// Emits CSS that must be loaded with the initial HTML.
 pub fn emit_critical_css(plan: &CssPlan) -> String {
     let mut css = String::new();
+    emit_tokens(plan, &mut css);
     for rule in &plan.rules {
         emit_rule(rule, 0, &mut css);
     }
@@ -145,34 +180,47 @@ pub fn emit_deferred_css(_plan: &CssPlan) -> String {
 }
 
 // Lowers a parsed style item into the emission plan.
-fn plan_style_item(item: &StyleItem) -> Result<CssRulePlan, CssEmitError> {
+fn plan_style_item(
+    item: &StyleItem,
+    token_map: &HashMap<&str, &str>,
+) -> Result<CssRulePlan, CssEmitError> {
     match item {
-        StyleItem::Rule(rule) => Ok(plan_style_rule(rule)),
+        StyleItem::Rule(rule) => plan_style_rule(rule, token_map),
         StyleItem::Media(media) => Ok(CssRulePlan::Media {
             query: media.query.clone(),
-            rules: media.rules.iter().map(plan_style_rule).collect(),
+            rules: media
+                .rules
+                .iter()
+                .map(|rule| plan_style_rule(rule, token_map))
+                .collect::<Result<Vec<_>, _>>()?,
         }),
     }
 }
 
 // Lowers a scoped Wex style rule into a CSS selector block.
-fn plan_style_rule(rule: &StyleRule) -> CssRulePlan {
-    CssRulePlan::Rule {
+fn plan_style_rule(
+    rule: &StyleRule,
+    token_map: &HashMap<&str, &str>,
+) -> Result<CssRulePlan, CssEmitError> {
+    Ok(CssRulePlan::Rule {
         selector: format!(".{}", rule.selector),
         declarations: rule
             .declarations
             .iter()
-            .map(plan_declaration)
-            .collect::<Vec<_>>(),
-    }
+            .map(|declaration| plan_declaration(declaration, token_map))
+            .collect::<Result<Vec<_>, _>>()?,
+    })
 }
 
 // Copies a parsed style declaration into its emission representation.
-fn plan_declaration(declaration: &StyleDeclaration) -> CssDeclarationPlan {
-    CssDeclarationPlan {
+fn plan_declaration(
+    declaration: &StyleDeclaration,
+    token_map: &HashMap<&str, &str>,
+) -> Result<CssDeclarationPlan, CssEmitError> {
+    Ok(CssDeclarationPlan {
         property: declaration.property.name.clone(),
-        value: declaration.value.clone(),
-    }
+        value: resolve_token_calls(&declaration.value, token_map)?,
+    })
 }
 
 // Collects class names that are defined by scoped component CSS.
@@ -234,7 +282,10 @@ fn validate_scoped_class_refs(
 }
 
 // Walks the render tree and records every inline style payload.
-fn collect_inline_styles(node: &RenderNode) -> Vec<InlineStylePlan> {
+fn collect_inline_styles(
+    node: &RenderNode,
+    token_map: &HashMap<&str, &str>,
+) -> Result<Vec<InlineStylePlan>, CssEmitError> {
     let mut inline_styles = Vec::new();
     if let Some(inline_style) = &node.inline_style {
         inline_styles.push(InlineStylePlan {
@@ -242,16 +293,83 @@ fn collect_inline_styles(node: &RenderNode) -> Vec<InlineStylePlan> {
             declarations: inline_style
                 .declarations
                 .iter()
-                .map(plan_declaration)
-                .collect(),
+                .map(|declaration| plan_declaration(declaration, token_map))
+                .collect::<Result<Vec<_>, _>>()?,
         });
     }
 
     for child in &node.children {
-        inline_styles.extend(collect_inline_styles(child));
+        inline_styles.extend(collect_inline_styles(child, token_map)?);
     }
 
-    inline_styles
+    Ok(inline_styles)
+}
+
+// Lowers Wex tokens to CSS custom property plans.
+fn plan_tokens(component: &RenderComponent) -> Vec<CssTokenPlan> {
+    component
+        .tokens
+        .iter()
+        .map(|token| CssTokenPlan {
+            name: token.name.clone(),
+            css_var: token_css_var(&token.name),
+            value: token.value.clone(),
+        })
+        .collect()
+}
+
+// Converts a token name to a stable custom property name.
+fn token_css_var(name: &str) -> String {
+    format!(
+        "--wex-{}",
+        name.chars()
+            .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+            .collect::<String>()
+    )
+}
+
+// Rewrites `token(name.path)` calls to CSS variable references.
+fn resolve_token_calls(
+    value: &str,
+    token_map: &HashMap<&str, &str>,
+) -> Result<String, CssEmitError> {
+    let mut resolved = String::new();
+    let mut rest = value;
+    while let Some(start) = rest.find("token(") {
+        resolved.push_str(&rest[..start]);
+        let after_start = &rest[start + "token(".len()..];
+        let Some(end) = after_start.find(')') else {
+            return Err(CssEmitError::new(format!(
+                "Invalid design token reference `{value}`."
+            )));
+        };
+        let name = after_start[..end].trim();
+        let Some(css_var) = token_map.get(name) else {
+            return Err(CssEmitError::new(format!("Unknown design token `{name}`.")));
+        };
+        resolved.push_str("var(");
+        resolved.push_str(css_var);
+        resolved.push(')');
+        rest = &after_start[end + 1..];
+    }
+    resolved.push_str(rest);
+    Ok(resolved)
+}
+
+// Emits CSS custom properties before component scoped rules.
+fn emit_tokens(plan: &CssPlan, css: &mut String) {
+    if plan.tokens.is_empty() {
+        return;
+    }
+    css.push_str(":root {\n");
+    for token in &plan.tokens {
+        css.push_str("  ");
+        css.push_str(&token.css_var);
+        css.push_str(": ");
+        css.push_str(&token.value);
+        css.push_str(";\n");
+    }
+    css.push_str("}\n");
 }
 
 // Writes a planned CSS rule with deterministic indentation.

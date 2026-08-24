@@ -1,0 +1,164 @@
+{
+  "schema_version": "wex.playwright-spec.v1",
+  "name": "WexBoard acceptance",
+  "projectConfig": "fixtures/wexboard-project.json",
+  "route": "/",
+  "steps": [
+    {
+      "action": "expectVisible",
+      "target": { "text": "WexBoard" }
+    },
+    {
+      "action": "expectVisible",
+      "target": { "text": "Map board fixtures" }
+    },
+    {
+      "action": "expectVisible",
+      "target": { "text": "Wire filter input" }
+    },
+    {
+      "action": "expectVisible",
+      "target": { "text": "Polish board layout" }
+    },
+    {
+      "action": "expectVisible",
+      "target": { "text": "Ship WexBoard slice" }
+    },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Filter cards" },
+      "value": "Wire filter input"
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "expectText",
+      "target": { "css": "[aria-label=\"Current filter\"]" },
+      "text": "FilterWire filter input"
+    },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Filter cards" },
+      "value": ""
+    },
+    {
+      "action": "wait",
+      "ms": 250
+    },
+    {
+      "action": "click",
+      "target": { "css": "[data-card-id=\"card-1\"] a" }
+    },
+    {
+      "action": "expectContainsText",
+      "target": { "css": "[aria-label=\"Map board fixtures details\"]" },
+      "text": "Create the reliable board data contract"
+    },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Back to board" }
+    },
+    {
+      "action": "click",
+      "target": { "css": "[data-card-id=\"card-2\"] a" }
+    },
+    {
+      "action": "expectContainsText",
+      "target": { "css": "[aria-label=\"Draft card drawer details\"]" },
+      "text": "Replace shallow selected-card feedback"
+    },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Back to board" }
+    },
+    {
+      "action": "click",
+      "target": { "css": "[data-card-id=\"card-3\"] a" }
+    },
+    {
+      "action": "expectVisible",
+      "target": { "role": "link", "name": "Back to board" }
+    },
+    {
+      "action": "expectContainsText",
+      "target": { "css": "[aria-label=\"Wire filter input details\"]" },
+      "text": "Bind the filter input through the generated runtime path"
+    },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Back to board" }
+    },
+    {
+      "action": "click",
+      "target": { "css": "[data-card-id=\"card-4\"] a" }
+    },
+    {
+      "action": "expectContainsText",
+      "target": { "css": "[aria-label=\"Acceptance screenshot details\"]" },
+      "text": "Preserve browser evidence"
+    },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Back to board" }
+    },
+    {
+      "action": "click",
+      "target": { "css": "[data-card-id=\"card-5\"] a" }
+    },
+    {
+      "action": "expectContainsText",
+      "target": { "css": "[aria-label=\"Polish board layout details\"]" },
+      "text": "Align column headers"
+    },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Back to board" }
+    },
+    {
+      "action": "click",
+      "target": { "css": "[data-card-id=\"card-6\"] a" }
+    },
+    {
+      "action": "expectContainsText",
+      "target": { "css": "[aria-label=\"Ship WexBoard slice details\"]" },
+      "text": "Deliver the board as a strict Wex MVP"
+    },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Back to board" }
+    },
+    {
+      "action": "expectVisible",
+      "target": { "css": "[aria-label=\"Board lists\"]" }
+    },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Filter cards" },
+      "value": "Wire filter input"
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "dragTo",
+      "source": { "css": "[data-card-id=\"card-3\"]" },
+      "target": { "css": ".listColumn[aria-label=\"Done\"]" }
+    },
+    {
+      "action": "expectContainsText",
+      "target": { "css": ".listColumn[aria-label=\"Done\"]" },
+      "text": "Wire filter input"
+    },
+    {
+      "action": "expectText",
+      "target": { "css": ".listColumn[aria-label=\"Done\"] .countBadge" },
+      "text": "2"
+    },
+    {
+      "action": "expectNoBrowserErrors"
+    }
+  ]
+}

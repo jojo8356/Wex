@@ -9,6 +9,10 @@ seo ProductCard {
   sitemap: "/sitemap-index.xml"
 }
 
+tokens ProductCard {
+  space.2: 8px;
+}
+
 client component ProductCard(product: Product, cart: CartActions) {
   view {
     article(

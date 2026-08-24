@@ -1,0 +1,43 @@
+import "./WexBoard.tokens.wex"
+import "./WexBoard.styles.wex"
+
+page WexBoardCard5 {
+  view {
+    section(class: "detailRoute", aria-label: "Polish board layout details") {
+      div(class: "detailHeader") {
+        a(class: "secondaryButton", href: "/", aria-label: "Back to board") {
+          text("Back to board")
+        }
+        span(class: "countBadge") -> text("Doing")
+      }
+      div(class: "detailBody") {
+        div(class: "detailHero") {
+          div(class: "cardMeta") {
+            span(class: "labelBadge") -> text("Design")
+            span(class: "priorityBadge") -> text("P1")
+          }
+          h2 -> text("Polish board layout")
+          p(class: "detailLead") -> text("Make the board scan like a compact Trello workspace on desktop and mobile.")
+        }
+        div(class: "detailGrid") {
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Owner")
+            strong -> text("Sally")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Due")
+            strong -> text("Aug 17")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Checklist")
+            strong -> text("4/5")
+          }
+        }
+        div(class: "detailPanel") {
+          p(class: "eyebrow") -> text("Task context")
+          p(class: "mutedText") -> text("Align column headers, card rhythm, spacing, and responsive behavior so the board reads as a compact work surface rather than uneven stacked panels.")
+        }
+      }
+    }
+  }
+}

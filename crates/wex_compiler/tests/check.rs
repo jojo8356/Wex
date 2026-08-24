@@ -134,6 +134,33 @@ client component ProductCard(product: Product) { view { text(product.name) } }"#
     check_program(&program).expect("fixture should satisfy schema");
 }
 
+// Test scenario: validates_table_fixture_against_array_state_schema.
+#[test]
+// Test helper: validates_table_fixture_against_array_state_schema.
+fn validates_table_fixture_against_array_state_schema() {
+    let source = SourceFile::new(
+        "table-fixture.wex",
+        r#"type ProductId = String @pattern("product-[0-9]+")
+type Product = { id: ProductId name: String stock: Int active: Bool }
+fixture ProductList products table {
+  id	name	stock	active;
+  "product-1"	"Keyboard"	12	true;
+  "product-2"	"Mouse"	7	false;
+}
+page ProductList {
+  state products: Array<Product> = []
+  view {
+    for product in products key product.id {
+      article -> text(product.name)
+    }
+  }
+}"#,
+    );
+    let program = parse_source(&source).expect("parse");
+
+    check_program(&program).expect("table fixture should satisfy array state schema");
+}
+
 // Test scenario: validates_fixture_against_length_and_numeric_scalar_alias_checks.
 #[test]
 // Test helper: validates_fixture_against_length_and_numeric_scalar_alias_checks.
@@ -334,6 +361,34 @@ client component ProductCard(product: Product) { view { text(product.name) } }"#
     let program = parse_source(&source).expect("parse");
 
     check_program(&program).expect("nested fixture should satisfy schema");
+}
+
+// Test scenario: validates_fixture_array_with_option_values.
+#[test]
+// Test helper: validates_fixture_array_with_option_values.
+fn validates_fixture_array_with_option_values() {
+    let source = SourceFile::new(
+        "strict-fixture-array-option.wex",
+        r#"type CardId = String @pattern("card-[0-9]+")
+type Card = { id: CardId title: String dueDate: Option<String> }
+page Board {
+  state cards: Array<Card> = []
+  view {
+    for card in cards key card.id {
+      article {
+        h3 -> text(card.title)
+      }
+    }
+  }
+}
+fixture Board cards = [
+  { id: "card-1" title: "One" dueDate: Some("2026-08-18") },
+  { id: "card-2" title: "Two" dueDate: None }
+]"#,
+    );
+    let program = parse_source(&source).expect("parse");
+
+    check_program(&program).expect("fixture array options should satisfy schema");
 }
 
 // Test scenario: rejects_nested_fixture_unknown_extra_field.

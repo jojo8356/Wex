@@ -44,6 +44,40 @@ fn lexes_plus_equal_as_single_token() {
     assert_eq!(tokens[1].lexeme, "+=");
 }
 
+// Test scenario: lexes_thin_arrow_as_single_token.
+#[test]
+// Test helper: lexes_thin_arrow_as_single_token.
+fn lexes_thin_arrow_as_single_token() {
+    let source = SourceFile::new("compact-view.wex", "h3 -> text(title)");
+    let tokens = lex_source(&source).expect("source should lex");
+
+    let kinds: Vec<_> = tokens.iter().map(|token| token.kind.clone()).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            TokenKind::Identifier,
+            TokenKind::ThinArrow,
+            TokenKind::KeywordText,
+            TokenKind::LeftParen,
+            TokenKind::Identifier,
+            TokenKind::RightParen,
+        ]
+    );
+    assert_eq!(tokens[1].lexeme, "->");
+}
+
+// Test scenario: lexes_css_hex_hash_for_token_values.
+#[test]
+// Test helper: lexes_css_hex_hash_for_token_values.
+fn lexes_css_hex_hash_for_token_values() {
+    let source = SourceFile::new("tokens.wex", "color.primary: #2563eb;");
+    let tokens = lex_source(&source).expect("source should lex");
+
+    assert!(tokens.iter().any(|token| token.kind == TokenKind::Hash));
+    assert!(tokens.iter().any(|token| token.lexeme == "2563"));
+    assert!(tokens.iter().any(|token| token.lexeme == "eb"));
+}
+
 // Test scenario: rejects_unknown_tokens_with_structured_diagnostic.
 #[test]
 // Test helper: rejects_unknown_tokens_with_structured_diagnostic.

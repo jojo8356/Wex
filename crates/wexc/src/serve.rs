@@ -136,7 +136,7 @@ fn resolve_request_path(dir: &Path, target: &str) -> Option<PathBuf> {
     }) {
         return None;
     }
-    Some(dir.join(relative))
+    Some(document_path_for_request(dir.join(relative)))
 }
 
 // Quality-lint function: root_document_path.
@@ -149,6 +149,14 @@ fn root_document_path(dir: &Path) -> PathBuf {
         return dir.join(report_html);
     }
     index
+}
+
+// Quality-lint function: document_path_for_request.
+fn document_path_for_request(path: PathBuf) -> PathBuf {
+    if path.is_dir() {
+        return path.join("index.html");
+    }
+    path
 }
 
 // Quality-lint function: report_html_output.
@@ -287,6 +295,24 @@ mod tests {
         );
         assert!(resolve_request_path(dir, "/../secret").is_none());
         assert!(resolve_request_path(dir, "/%2e%2e/secret").is_none());
+    }
+
+    #[test]
+    // Quality-lint function: directory_request_resolves_to_nested_index_html.
+    fn directory_request_resolves_to_nested_index_html() {
+        let dir =
+            std::env::temp_dir().join(format!("wexc-serve-directory-index-{}", std::process::id()));
+        let route_dir = dir.join("cards/card-3");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&route_dir).expect("route dir");
+        fs::write(route_dir.join("index.html"), "<!doctype html>").expect("route index");
+
+        assert_eq!(
+            resolve_request_path(&dir, "/cards/card-3/").as_deref(),
+            Some(route_dir.join("index.html").as_path())
+        );
+
+        fs::remove_dir_all(&dir).expect("cleanup");
     }
 
     #[test]

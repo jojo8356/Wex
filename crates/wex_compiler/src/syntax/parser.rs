@@ -4,8 +4,8 @@ use crate::{
         FieldDecl, ForNode, FragmentNode, Identifier, IfNode, ImportDecl, InlineStyleBlock, Item,
         MatchArm, MatchNode, MatchPattern, MediaRule, PageDecl, ParamDecl, Program, SeoDecl,
         SeoField, StateDecl, StyleDeclaration, StyleItem, StyleRule, StyleSheet, TailwindClassItem,
-        TailwindClassSet, TextNode, TypeAliasDecl, TypeCheckArg, TypeCheckDecl, TypeDecl, TypeExpr,
-        ViewBlock, ViewNode,
+        TailwindClassSet, TextNode, TokenDecl, TokenSheet, TypeAliasDecl, TypeCheckArg,
+        TypeCheckDecl, TypeDecl, TypeExpr, ViewBlock, ViewNode,
     },
     diagnostic::Diagnostic,
     syntax::{lex_source, SourceFile, SourceSpan, Token, TokenKind},
@@ -47,11 +47,19 @@ impl<'a> Parser<'a> {
         let mut page_count = 0;
 
         while !self.is_at_end() {
+            if self.check(TokenKind::KeywordFixture) {
+                items.extend(self.parse_fixture_decls()?.into_iter().map(Item::Fixture));
+                continue;
+            }
+
             let item = match self.current_kind() {
                 Some(TokenKind::KeywordImport) => Item::Import(self.parse_import_decl()?),
                 Some(TokenKind::KeywordSeo) => Item::Seo(self.parse_seo_decl()?),
-                Some(TokenKind::KeywordFixture) => Item::Fixture(self.parse_fixture_decl()?),
                 Some(TokenKind::KeywordState) => Item::State(self.parse_state_decl()?),
+                Some(TokenKind::KeywordStyle) => Item::Style(self.parse_top_level_style_decl()?),
+                Some(TokenKind::Identifier) if self.current_lexeme() == Some("tokens") => {
+                    Item::Tokens(self.parse_token_sheet_decl()?)
+                }
                 Some(TokenKind::KeywordType) => Item::Type(self.parse_type_decl()?),
                 Some(TokenKind::KeywordClient) => {
                     Item::ClientComponent(self.parse_client_component_decl()?)
@@ -100,6 +108,101 @@ impl<'a> Parser<'a> {
             path: trim_string_quotes(&path.lexeme),
             span: SourceSpan::new(self.source.id(), start, end),
         })
+    }
+
+    // Parses a top-level scoped stylesheet from a companion `.styles.wex` file.
+    fn parse_top_level_style_decl(&mut self) -> Result<StyleSheet, Diagnostic> {
+        self.expect(TokenKind::KeywordStyle, "`style`")?;
+        self.expect(TokenKind::KeywordScoped, "`scoped`")?;
+        self.parse_style_sheet()
+    }
+
+    // Parses `tokens Component { space.1: 4px; }` declarations.
+    fn parse_token_sheet_decl(&mut self) -> Result<TokenSheet, Diagnostic> {
+        let start = self
+            .parse_identifier("tokens")
+            .map(|ident| ident.span.start)?;
+        let component = self.parse_identifier("token component name")?;
+        self.expect(TokenKind::LeftBrace, "`{`")?;
+        let mut tokens = Vec::new();
+        while !self.check(TokenKind::RightBrace) {
+            if self.is_at_end() {
+                return Err(Diagnostic::missing_block_close(SourceSpan::new(
+                    self.source.id(),
+                    start,
+                    self.previous_end(),
+                )));
+            }
+            let token_start = self.current_span().start;
+            let name = self.parse_token_name()?;
+            self.expect(TokenKind::Colon, "`:`")?;
+            let value = self.collect_raw_until(TokenKind::Semicolon)?;
+            if value.is_empty() {
+                return Err(Diagnostic::invalid_style_syntax(self.current_span()));
+            }
+            let end = self
+                .expect(TokenKind::Semicolon, "`;` after token value")?
+                .span
+                .end;
+            tokens.push(TokenDecl {
+                name,
+                value,
+                span: SourceSpan::new(self.source.id(), token_start, end),
+            });
+        }
+        let end = self.expect(TokenKind::RightBrace, "`}`")?.span.end;
+        Ok(TokenSheet {
+            component,
+            tokens,
+            span: SourceSpan::new(self.source.id(), start, end),
+        })
+    }
+
+    // Parses dotted token names such as `space.1` or `color.surface`.
+    fn parse_token_name(&mut self) -> Result<String, Diagnostic> {
+        let mut name = self.parse_token_name_part()?;
+        while self.check(TokenKind::Dot) {
+            self.advance();
+            name.push('.');
+            name.push_str(&self.parse_token_name_part()?);
+        }
+        Ok(name)
+    }
+
+    // Parses one segment of a token name.
+    fn parse_token_name_part(&mut self) -> Result<String, Diagnostic> {
+        let token = self.advance();
+        match token.kind {
+            TokenKind::Identifier
+            | TokenKind::Int
+            | TokenKind::KeywordClient
+            | TokenKind::KeywordComponent
+            | TokenKind::KeywordElse
+            | TokenKind::KeywordFixture
+            | TokenKind::KeywordFor
+            | TokenKind::KeywordFragment
+            | TokenKind::KeywordIf
+            | TokenKind::KeywordImport
+            | TokenKind::KeywordIn
+            | TokenKind::KeywordKey
+            | TokenKind::KeywordMatch
+            | TokenKind::KeywordNone
+            | TokenKind::KeywordPage
+            | TokenKind::KeywordScoped
+            | TokenKind::KeywordSeo
+            | TokenKind::KeywordSome
+            | TokenKind::KeywordState
+            | TokenKind::KeywordStyle
+            | TokenKind::KeywordText
+            | TokenKind::KeywordType
+            | TokenKind::KeywordView
+            | TokenKind::KeywordWhen => Ok(token.lexeme),
+            _ => Err(Diagnostic::expected_token(
+                token.span,
+                "token name segment",
+                "Token declaration",
+            )),
+        }
     }
 
     // Parses a component SEO declaration.
@@ -496,7 +599,12 @@ impl<'a> Parser<'a> {
             Vec::new()
         };
 
-        let (children, end) = if self.check(TokenKind::LeftBrace) {
+        let (children, end) = if self.check(TokenKind::ThinArrow) {
+            self.advance();
+            let child = self.parse_view_node()?;
+            let end = view_node_end(&child);
+            (vec![child], end)
+        } else if self.check(TokenKind::LeftBrace) {
             let block = self.parse_view_block()?;
             (block.nodes, block.span.end)
         } else {
@@ -1199,6 +1307,18 @@ impl<'a> Parser<'a> {
 // Compares token kinds through a function so style raw collection can pass references.
 fn token_kind_eq(left: &TokenKind, right: &TokenKind) -> bool {
     left == right
+}
+
+// Returns the end offset for a parsed view node.
+fn view_node_end(node: &ViewNode) -> usize {
+    match node {
+        ViewNode::Element(element) => element.span.end,
+        ViewNode::Text(text) => text.span.end,
+        ViewNode::Fragment(fragment) => fragment.span.end,
+        ViewNode::If(if_node) => if_node.span.end,
+        ViewNode::For(for_node) => for_node.span.end,
+        ViewNode::Match(match_node) => match_node.span.end,
+    }
 }
 
 // Raw-token collection helpers for CSS-like grammar segments.

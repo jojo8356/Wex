@@ -1,16 +1,6 @@
 // @wex-browser-host-adapter schema_version: __WEX_SCHEMA_VERSION__ core_js_required: false component_name: "__WEX_COMPONENT_NAME__" host_module: "__WEX_HOST_MODULE__" imports: __WEX_IMPORTS__ params: __WEX_PARAMS__
 (() => {
-  const state = {
-    root: null,
-    wasmExports: null,
-    handlerResult: null,
-    eventValue: "",
-    listener: null,
-  };
-
-  const schemaVersion = "__WEX_SCHEMA_VERSION__";
-  const componentName = "__WEX_COMPONENT_NAME__";
-  const hostModule = "__WEX_HOST_MODULE__";
+  const rootNode = () => adapter.root || document;
   const listenerNodeId = __WEX_DIRECT_LISTENER_NODE_ID__;
   const eventName = "__WEX_DIRECT_EVENT_NAME__";
   const wasmEntrypoint = "__WEX_DIRECT_WASM_ENTRYPOINT__";
@@ -19,147 +9,128 @@
   const patchName = "__WEX_DIRECT_PATCH_NAME__";
   const patchValue = "__WEX_DIRECT_PATCH_VALUE__";
 
-  function nodeById(renderNodeId) {
-    if (!state.root) return null;
-    const node = state.root.querySelector(`[data-wex-node-id="${renderNodeId}"]`);
-    if (node) return node;
-    return null;
+  function node(renderNodeId) {
+    return rootNode().querySelector(`[data-wex-node-id="${renderNodeId}"]`);
   }
 
   async function instantiateWasm(url) {
     const response = await fetch(url);
     try {
-      return await WebAssembly.instantiateStreaming(
-        Promise.resolve(response.clone()),
-        {},
-      );
+      return WebAssembly.instantiateStreaming(response.clone(), {});
     } catch (_) {
       return WebAssembly.instantiate(await response.arrayBuffer(), {});
     }
   }
 
-  function targetMatches(event) {
-    if (!event) return false;
-    for (let node = event.target; node && node !== document; node = node.parentNode) {
-      if (!node.dataset) continue;
-      if (Number(node.dataset.wexNodeId) === listenerNodeId) return true;
+  function target(event) {
+    for (let n = event && event.target; n && n !== document; n = n.parentNode) {
+      if (n.dataset && Number(n.dataset.wexNodeId) === listenerNodeId) return true;
     }
     return false;
   }
 
-  function eventMatches(event) {
-    if (!event) return false;
-    if (event.type === eventName) return true;
-    if (event.type === "pointerdown" && eventName === "click") return true;
-    return false;
+  function value(event) {
+    return event && event.target && "value" in event.target ? String(event.target.value) : "";
   }
 
-  function eventTargetValue(event) {
-    if (event && event.target && "value" in event.target) {
-      return String(event.target.value);
-    }
-    return "";
-  }
-
-  function directPatchValue() {
-    if (patchValue === "$handler_result") return String(state.handlerResult);
-    if (patchValue === "$event_value") return state.eventValue;
+  function patchValueFor() {
+    if (patchValue === "$handler_result") return String(adapter.result);
+    if (patchValue === "$event_value") return adapter.eventValue;
     return patchValue;
   }
 
-  function applyDirectPatch() {
-    const node = nodeById(patchTargetNodeId);
-    if (!node) return false;
-    if (patchKind === "t" || patchKind === "set_text") {
-      node.textContent = directPatchValue();
-      return true;
-    }
-    if (patchKind === "a" || patchKind === "set_attribute") {
-      node.setAttribute(patchName, directPatchValue());
-      return true;
-    }
-    return false;
+  function set_attribute(targetNode, name, value) {
+    targetNode.setAttribute(name, value);
+  }
+
+  function patch() {
+    const targetNode = node(patchTargetNodeId);
+    if (!targetNode) return false;
+    if (patchKind === "t") targetNode.textContent = patchValueFor();
+    else if (patchKind === "a") set_attribute(targetNode, patchName, patchValueFor());
+    else return false;
+    return true;
+  }
+
+  function run(eventValue = "") {
+    const handler = adapter.exports && adapter.exports[wasmEntrypoint];
+    if (!handler) return false;
+    adapter.eventValue = eventValue;
+    adapter.result = handler(0, 0);
+    return patch();
   }
 
   const adapter = {
-    schema_version: schemaVersion,
-    component_name: componentName,
-    host_module: hostModule,
+    schema_version: "__WEX_SCHEMA_VERSION__",
+    component_name: "__WEX_COMPONENT_NAME__",
+    host_module: "__WEX_HOST_MODULE__",
     core_js_required: false,
+    root: null,
+    exports: null,
+    result: null,
+    eventValue: "",
 
     async bootstrap(options = {}, event = null) {
-      const wasm = await instantiateWasm(options.wasmUrl);
-      state.root = options.root || document;
-      state.wasmExports = wasm.instance.exports;
-      globalThis.__WEX_WASM_EXPORTS = state.wasmExports;
+      adapter.root = options.root || document;
+      adapter.exports = (await instantiateWasm(options.wasmUrl)).instance.exports;
+      globalThis.__WEX_WASM_EXPORTS = adapter.exports;
       adapter.listener_attach(listenerNodeId, eventName);
       if (event) return adapter.dispatch_dom_event(event);
       return adapter;
     },
 
     async init(options = {}) {
-      state.root = options.root || document.getElementById("wex-root") || document;
-      state.wasmExports = options.wasmExports || globalThis.__WEX_WASM_EXPORTS;
+      adapter.root = options.root || document.getElementById("wex-root") || document;
+      adapter.exports = options.wasmExports || globalThis.__WEX_WASM_EXPORTS;
       adapter.listener_attach(listenerNodeId, eventName);
       return adapter;
     },
 
     async dispatch_dom_event(event) {
-      if (!eventMatches(event) || !targetMatches(event)) return false;
-      state.eventValue = eventTargetValue(event);
-      return adapter.handler_dispatch(0, event) && adapter.dom_apply_patch_batch(listenerNodeId);
+      if (!target(event)) return false;
+      if (event.type !== eventName && !(event.type === "pointerdown" && eventName === "click")) {
+        return false;
+      }
+      return run(value(event));
     },
 
     async dispatch_render_node_event(dispatchedEventName, renderNodeId, eventValue = "") {
-      const matchesEvent =
-        dispatchedEventName === eventName ||
-        (dispatchedEventName === "pointerdown" && eventName === "click");
-      if (!matchesEvent || Number(renderNodeId) !== listenerNodeId) return false;
-      state.eventValue = String(eventValue || "");
-      return adapter.handler_dispatch(0, null) && adapter.dom_apply_patch_batch(listenerNodeId);
+      if (Number(renderNodeId) !== listenerNodeId) return false;
+      if (dispatchedEventName !== eventName && !(dispatchedEventName === "pointerdown" && eventName === "click")) {
+        return false;
+      }
+      return run(String(eventValue || ""));
     },
 
     listener_attach(renderNodeId, attachedEventName) {
-      const node = nodeById(renderNodeId);
-      if (!node) return false;
-      if (state.listener) return true;
-      const handler = (event) => {
-        state.eventValue = eventTargetValue(event);
-        adapter.handler_dispatch(0, event);
-        adapter.dom_apply_patch_batch(renderNodeId);
-      };
-      node.addEventListener(attachedEventName, handler);
-      state.listener = { node, eventName: attachedEventName, handler };
+      const targetNode = node(renderNodeId);
+      if (!targetNode || adapter.listener) return !!adapter.listener;
+      adapter.listener = (event) => run(value(event));
+      targetNode.addEventListener(attachedEventName, adapter.listener);
       return true;
+    },
+
+    listener_detach() {
+      const targetNode = node(listenerNodeId);
+      if (targetNode && adapter.listener) targetNode.removeEventListener(eventName, adapter.listener);
+      adapter.listener = null;
+      return true;
+    },
+
+    handler_dispatch() {
+      return run(adapter.eventValue);
+    },
+
+    dom_apply_patch_batch() {
+      return patch();
     },
 
     wasm_ensure_ready() {
       return Promise.resolve(null);
     },
 
-    handler_dispatch() {
-      const handler = state.wasmExports && state.wasmExports[wasmEntrypoint];
-      if (!handler) return false;
-      state.handlerResult = handler(0, 0);
-      return true;
-    },
-
-    dom_apply_patch_batch() {
-      return applyDirectPatch();
-    },
-
-    listener_detach() {
-      if (!state.listener) return false;
-      state.listener.node.removeEventListener(state.listener.eventName, state.listener.handler);
-      state.listener = null;
-      return true;
-    },
-
-    component_unmount(renderNodeId) {
-      adapter.listener_detach(renderNodeId, eventName);
-      const node = nodeById(renderNodeId);
-      if (node && node.dataset) node.dataset.wexUnmounted = "true";
-      return true;
+    component_unmount() {
+      return adapter.listener_detach();
     },
   };
 

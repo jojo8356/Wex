@@ -1,0 +1,92 @@
+import "./WexBoard.types.wex"
+import "./WexBoard.seo.wex"
+import "./WexBoard.fixtures.wex"
+import "./WexBoard.tokens.wex"
+import "./WexBoard.styles.wex"
+
+page WexBoard {
+  state lists: Array<BoardList> = []
+  state cards: Array<Card> = []
+  state query: String = "All cards"
+  state selectedDetail: String = ""
+
+  view {
+    section(class: "boardShell", id: "board", aria-label: "WexBoard demo") {
+      header(class: "boardHeader") {
+        div(class: "titleGroup") {
+          p(class: "eyebrow") -> text("Wex dogfood app")
+          h1 -> text("WexBoard")
+          p(class: "headerCopy") -> text("A Trello-style board slice built from typed fixtures, keyed lists, scoped CSS, and Wasm-backed handlers.")
+        }
+
+        div(class: "boardTools") {
+          input(class: "filterInput", onInput: event => query = event.target.value, aria-label: "Filter cards")
+
+          div(class: "filterPill", aria-label: "Current filter") {
+            span(class: "mutedText") -> text("Filter")
+            strong -> text(query)
+          }
+        }
+      }
+
+      div(class: "boardStats", aria-label: "Board summary") {
+        div(class: "statItem") {
+          strong -> text("6")
+          span(class: "mutedText") -> text("cards")
+        }
+        div(class: "statItem") {
+          strong -> text("4")
+          span(class: "mutedText") -> text("lists")
+        }
+        div(class: "statItem") {
+          strong -> text("1")
+          span(class: "mutedText") -> text("runtime boundary")
+        }
+        button(class: "runtimeProbe", onClick: event => selectedDetail = "details-ready", aria-label: "Runtime detail probe") {
+          text("Runtime detail probe")
+        }
+      }
+
+      div(class: "lists dndBoard", aria-label: "Board lists") {
+        for list in lists key list.id {
+          section(class: "listColumn", aria-label: list.title) {
+            div(class: "listHeader") {
+              span(class: "countBadge") -> text(list.count)
+              h2 -> text(list.title)
+              a(class: "addCardButton", href: list.addHref, aria-label: list.addLabel) {
+                icon(name: "plus") {
+                }
+              }
+            }
+
+            for card in cards key card.id {
+              if card.listId == list.id {
+                article(class: "taskCard", draggable: true, data-card-id: card.id) {
+                  div(class: "cardMeta") {
+                    span(class: "labelBadge") -> text(card.label)
+                    span(class: "priorityBadge") -> text(card.priority)
+                  }
+                  h3 -> text(card.title)
+                  p(class: "mutedText") -> text(card.description)
+                  div(class: "cardFooter") {
+                    span(class: "mutedText") -> text(card.assignee)
+                    span(class: "mutedText") -> text(card.dueLabel)
+                    span(class: "mutedText") -> text(card.checklistSummary)
+                  }
+                  a(class: "primaryButton", href: card.detailHref, aria-label: list.openLabel) {
+                    text("Open details")
+                  }
+                }
+              } else {
+                fragment {
+                }
+              }
+            }
+          }
+        }
+      }
+
+    }
+  }
+
+}

@@ -167,6 +167,30 @@ fn event_handlers_are_not_serialized_as_html_attributes() {
     assert!(!html.contains("cart.add"));
 }
 
+// Test scenario: plus_icon_emits_lucide_compatible_svg.
+#[test]
+// Test helper: plus_icon_emits_lucide_compatible_svg.
+fn plus_icon_emits_lucide_compatible_svg() {
+    let source = SourceFile::new(
+        "IconButton.wex",
+        r#"client component IconButton() { view { button(aria-label: "Add card") { icon(name: "plus") { } } } }"#,
+    );
+    let program = parse_source(&source).expect("parse");
+    let checked = check_program(&program).expect("check");
+    let render = lower_program_to_render_ir(&program, &checked).expect("lower");
+    let plan = plan_html(&render.components[0]).expect("html plan");
+    let html = emit_html(&plan);
+
+    assert!(html.contains(r#"<svg data-wex-node-id=""#));
+    assert!(html.contains(r#"aria-hidden="true""#));
+    assert!(html.contains(r#"viewBox="0 0 24 24""#));
+    assert!(html.contains(r#"stroke="currentColor""#));
+    assert!(html.contains(r#"<path d="M5 12h14"></path>"#));
+    assert!(html.contains(r#"<path d="M12 5v14"></path>"#));
+    assert!(!html.contains("<icon"));
+    assert!(!html.contains(r#"name="plus""#));
+}
+
 // Test scenario: html_plan_json_is_machine_readable.
 #[test]
 // Test helper: html_plan_json_is_machine_readable.
@@ -194,6 +218,10 @@ fn product_list_emits_keyed_repeat_template_boundary() {
     assert!(html.contains("data-wex-key-type=\"ProductId\""));
     assert!(html.contains("<article data-wex-node-id="));
     assert!(html.contains("{{product.name}}"));
+    assert!(html.contains(r#"data-wex-key="product-42""#));
+    assert!(html.contains(">Real Product</article>"));
+    assert!(html.contains(r#"data-wex-key="product-43""#));
+    assert!(html.contains(">Second Product</article>"));
     assert!(!html.contains("<script"));
 }
 
@@ -206,6 +234,7 @@ fn product_list_html_plan_json_declares_keyed_repeat_template() {
 
     assert!(json.contains(r#""kind":"repeated_template""#));
     assert!(json.contains(r#""key_type":"ProductId""#));
+    assert!(json.contains(r#""snapshot_rows":[{"key":"product-42""#));
 }
 
 // Test helper: product_card_html_plan.

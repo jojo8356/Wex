@@ -1,0 +1,43 @@
+import "./WexBoard.tokens.wex"
+import "./WexBoard.styles.wex"
+
+page WexBoardCard1 {
+  view {
+    section(class: "detailRoute", aria-label: "Map board fixtures details") {
+      div(class: "detailHeader") {
+        a(class: "secondaryButton", href: "/", aria-label: "Back to board") {
+          text("Back to board")
+        }
+        span(class: "countBadge") -> text("Backlog")
+      }
+      div(class: "detailBody") {
+        div(class: "detailHero") {
+          div(class: "cardMeta") {
+            span(class: "labelBadge") -> text("Compiler")
+            span(class: "priorityBadge") -> text("P1")
+          }
+          h2 -> text("Map board fixtures")
+          p(class: "detailLead") -> text("Seed cards, labels, owners, and delivery signals for the WexBoard demo.")
+        }
+        div(class: "detailGrid") {
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Owner")
+            strong -> text("Amelia")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Due")
+            strong -> text("Aug 13")
+          }
+          div(class: "detailPanel") {
+            p(class: "eyebrow") -> text("Checklist")
+            strong -> text("2/4")
+          }
+        }
+        div(class: "detailPanel") {
+          p(class: "eyebrow") -> text("Task context")
+          p(class: "mutedText") -> text("Create the reliable board data contract: cards must expose ids, list ids, labels, owner metadata, due signals, and checklist progress so the WexBoard view can be tested against stable fixtures.")
+        }
+      }
+    }
+  }
+}

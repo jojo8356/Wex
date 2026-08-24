@@ -100,23 +100,23 @@ fn product_list_wex_mir_lists_keyed_repeated_nodes() {
     assert_eq!(mir.keyed_lists[0].key_expr, "product.id");
     assert_eq!(
         mir.keyed_lists[0].template_html,
-        "<article>{{product.name}}</article>"
+        "<article data-wex-node-id=\"2\">{{product.name}}</article>"
     );
     assert_eq!(mir.keyed_lists[0].snapshot_key, "product-42");
     assert_eq!(
         mir.keyed_lists[0].snapshot_html,
-        "<article>Real Product</article>"
+        "<article data-wex-node-id=\"2\">Real Product</article>"
     );
     assert_eq!(mir.keyed_lists[0].snapshot_rows.len(), 2);
     assert_eq!(mir.keyed_lists[0].snapshot_rows[0].key, "product-42");
     assert_eq!(
         mir.keyed_lists[0].snapshot_rows[0].html,
-        "<article>Real Product</article>"
+        "<article data-wex-node-id=\"2\">Real Product</article>"
     );
     assert_eq!(mir.keyed_lists[0].snapshot_rows[1].key, "product-43");
     assert_eq!(
         mir.keyed_lists[0].snapshot_rows[1].html,
-        "<article>Second Product</article>"
+        "<article data-wex-node-id=\"2\">Second Product</article>"
     );
 }
 
@@ -137,11 +137,14 @@ fn product_list_wex_mir_json_declares_keyed_list_patch_contract() {
     assert!(json.contains(r#""item_binding":"product""#));
     assert!(json.contains(r#""item_type":"Product""#));
     assert!(json.contains(r#""key_expr":"product.id""#));
-    assert!(json.contains(r#""template_html":"<article>{{product.name}}</article>""#));
-    assert!(json.contains(r#""snapshot_key":"product-42""#));
-    assert!(json.contains(r#""snapshot_html":"<article>Real Product</article>""#));
     assert!(json.contains(
-        r#""snapshot_rows":[{"key":"product-42","html":"<article>Real Product</article>"},{"key":"product-43","html":"<article>Second Product</article>"}]"#
+        r#""template_html":"<article data-wex-node-id=\"2\">{{product.name}}</article>""#
+    ));
+    assert!(json.contains(r#""snapshot_key":"product-42""#));
+    assert!(json
+        .contains(r#""snapshot_html":"<article data-wex-node-id=\"2\">Real Product</article>""#));
+    assert!(json.contains(
+        r#""snapshot_rows":[{"key":"product-42","html":"<article data-wex-node-id=\"2\">Real Product</article>"},{"key":"product-43","html":"<article data-wex-node-id=\"2\">Second Product</article>"}]"#
     ));
 }
 

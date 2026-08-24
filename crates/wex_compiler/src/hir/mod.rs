@@ -1,7 +1,7 @@
 use crate::{
     ast::{
         Attribute, AttributeValue, ElementNode, Expr, ForNode, FragmentNode, IfNode, Item,
-        MatchNode, Program, StyleSheet, ViewBlock, ViewNode,
+        MatchNode, Program, StyleSheet, TokenDecl, ViewBlock, ViewNode,
     },
     syntax::SourceSpan,
 };
@@ -15,6 +15,8 @@ pub struct HirProgram {
     pub states: Vec<HirStateDecl>,
     /// SEO declarations grouped by component target.
     pub seo: Vec<HirSeoDecl>,
+    /// Design token sheets grouped by component target.
+    pub tokens: Vec<HirTokenSheet>,
     /// Fixture declarations used by compile-time validation and examples.
     pub fixtures: Vec<HirFixtureDecl>,
     /// Client components lowered into HIR view nodes.
@@ -130,6 +132,8 @@ pub enum HirFixtureValueKind {
     Int,
     /// Boolean literal value.
     Bool,
+    /// Explicit Option none value.
+    None,
     /// Object value.
     Object,
     /// Array value.
@@ -174,6 +178,17 @@ pub struct HirSeoField {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// HIR design token sheet attached to a component target.
+pub struct HirTokenSheet {
+    /// Component targeted by this token sheet.
+    pub component: String,
+    /// Token declarations.
+    pub tokens: Vec<TokenDecl>,
+    /// Source span for diagnostics.
+    pub span: SourceSpan,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 /// Client component after AST-to-HIR lowering.
 pub struct HirComponent {
     /// Component name.
@@ -184,6 +199,8 @@ pub struct HirComponent {
     pub view: HirViewNode,
     /// Optional scoped style sheet.
     pub style_scoped: Option<StyleSheet>,
+    /// Design tokens visible to this component.
+    pub tokens: Vec<TokenDecl>,
     /// Handler facts collected from the view tree.
     pub handlers: Vec<HirHandlerFact>,
     /// Source span for diagnostics.
@@ -313,6 +330,21 @@ pub fn lower_program_to_hir(program: &Program) -> HirProgram {
     let mut types = Vec::new();
     let mut states = Vec::new();
     let mut seo = Vec::new();
+    let tokens = program
+        .items
+        .iter()
+        .filter_map(|item| {
+            if let Item::Tokens(token_sheet) = item {
+                Some(HirTokenSheet {
+                    component: token_sheet.component.name.clone(),
+                    tokens: token_sheet.tokens.clone(),
+                    span: token_sheet.span,
+                })
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>();
     let mut fixtures = Vec::new();
     let mut components = Vec::new();
 
@@ -350,6 +382,8 @@ pub fn lower_program_to_hir(program: &Program) -> HirProgram {
                     span: state.span,
                 });
             }
+            Item::Style(_) => {}
+            Item::Tokens(_) => {}
             Item::Type(type_decl) => {
                 types.push(HirTypeDecl {
                     name: type_decl.name.name.clone(),
@@ -407,6 +441,7 @@ pub fn lower_program_to_hir(program: &Program) -> HirProgram {
                     handlers: collect_handler_facts(&view),
                     view: HirViewNode::Fragment(view),
                     style_scoped: component.body.style_scoped.clone(),
+                    tokens: component_tokens(&tokens, &component.name.name),
                     span: component.span,
                 });
             }
@@ -426,6 +461,7 @@ pub fn lower_program_to_hir(program: &Program) -> HirProgram {
                     handlers: collect_handler_facts(&view),
                     view: HirViewNode::Fragment(view),
                     style_scoped: page.body.style_scoped.clone(),
+                    tokens: component_tokens(&tokens, &page.name.name),
                     span: page.span,
                 });
             }
@@ -436,10 +472,20 @@ pub fn lower_program_to_hir(program: &Program) -> HirProgram {
         types,
         states,
         seo,
+        tokens,
         fixtures,
         components,
         span: program.span,
     }
+}
+
+// Returns all tokens targeted at one component in source order.
+fn component_tokens(tokens: &[HirTokenSheet], component: &str) -> Vec<TokenDecl> {
+    tokens
+        .iter()
+        .filter(|sheet| sheet.component == component)
+        .flat_map(|sheet| sheet.tokens.iter().cloned())
+        .collect()
 }
 
 /// Serializes a HIR program as compact JSON for compiler artifacts.
@@ -611,6 +657,13 @@ fn lower_fixture_value(value: &crate::ast::FixtureValue) -> HirFixtureValue {
             items: Vec::new(),
             span: *span,
         },
+        crate::ast::FixtureValue::None(span) => HirFixtureValue {
+            value: "None".to_string(),
+            value_kind: HirFixtureValueKind::None,
+            fields: Vec::new(),
+            items: Vec::new(),
+            span: *span,
+        },
         crate::ast::FixtureValue::Object(fields, span) => HirFixtureValue {
             value: value.as_string(),
             value_kind: HirFixtureValueKind::Object,
@@ -667,6 +720,9 @@ fn emit_fixture_value_json(json: &mut String, name: &str, value: &HirFixtureValu
         }
         HirFixtureValueKind::Bool => {
             json.push_str(&format!(r#"{{"kind":"bool","value":{}}}"#, value.value));
+        }
+        HirFixtureValueKind::None => {
+            json.push_str(r#"{"kind":"none"}"#);
         }
         HirFixtureValueKind::Object => {
             json.push_str(r#"{"kind":"object","fields":["#);

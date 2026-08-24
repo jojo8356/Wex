@@ -14,6 +14,8 @@ pub enum Item {
     Seo(SeoDecl),
     Fixture(FixtureDecl),
     State(StateDecl),
+    Style(StyleSheet),
+    Tokens(TokenSheet),
     Type(TypeDecl),
     ClientComponent(ClientComponentDecl),
     Page(PageDecl),
@@ -45,6 +47,22 @@ pub struct SeoDecl {
 /// Individual SEO field as written in source.
 pub struct SeoField {
     pub name: Identifier,
+    pub value: String,
+    pub span: SourceSpan,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// Design token declarations attached to a component or page.
+pub struct TokenSheet {
+    pub component: Identifier,
+    pub tokens: Vec<TokenDecl>,
+    pub span: SourceSpan,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// One design token with a dotted name and raw CSS value.
+pub struct TokenDecl {
+    pub name: String,
     pub value: String,
     pub span: SourceSpan,
 }
@@ -90,6 +108,7 @@ pub enum FixtureValue {
     String(String, SourceSpan),
     Int(i64, SourceSpan),
     Bool(bool, SourceSpan),
+    None(SourceSpan),
     Object(Vec<FixtureField>, SourceSpan),
     Array(Vec<FixtureValue>, SourceSpan),
 }
@@ -102,6 +121,7 @@ impl FixtureValue {
             Self::String(value, _) => value.clone(),
             Self::Int(value, _) => value.to_string(),
             Self::Bool(value, _) => value.to_string(),
+            Self::None(_) => "None".to_string(),
             Self::Object(fields, _) => {
                 let fields = fields
                     .iter()
@@ -528,6 +548,31 @@ fn emit_item_json(json: &mut String, item: &Item) {
             comma(json);
             field_str(json, "type_name", &state.type_expr.display_name());
         }
+        Item::Style(style) => {
+            field_str(json, "kind", "style");
+            comma(json);
+            field_bool(json, "scoped", true);
+            comma(json);
+            emit_style_sheet_json(json, style);
+        }
+        Item::Tokens(tokens) => {
+            field_str(json, "kind", "tokens");
+            comma(json);
+            field_str(json, "component", &tokens.component.name);
+            comma(json);
+            json.push_str(r#""tokens":["#);
+            for (index, token) in tokens.tokens.iter().enumerate() {
+                if index > 0 {
+                    comma(json);
+                }
+                json.push('{');
+                field_str(json, "name", &token.name);
+                comma(json);
+                field_str(json, "value", &token.value);
+                json.push('}');
+            }
+            json.push(']');
+        }
         Item::Type(type_decl) => {
             field_str(json, "kind", "type");
             comma(json);
@@ -684,6 +729,9 @@ fn emit_fixture_value_json(json: &mut String, name: &str, value: &FixtureValue) 
         }
         FixtureValue::Bool(value, _) => {
             json.push_str(&format!(r#"{{"kind":"bool","value":{value}}}"#));
+        }
+        FixtureValue::None(_) => {
+            json.push_str(r#"{"kind":"none"}"#);
         }
         FixtureValue::Object(fields, _) => {
             json.push_str(r#"{"kind":"object","fields":["#);

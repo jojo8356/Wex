@@ -95,12 +95,15 @@ fn render_ir_json_declares_repeated_key() {
     assert!(json.contains(r#""item_binding":"product""#));
     assert!(json.contains(r#""item_type":"Product""#));
     assert!(json.contains(r#""key_expr":"product.id""#));
-    assert!(json.contains(r#""template_html":"<article>{{product.name}}</article>""#));
+    assert!(json.contains(r#""template_html":"<article data-wex-node-id=\""#));
+    assert!(json.contains(r#"{{product.name}}"#));
     assert!(json.contains(r#""snapshot_key":"product-42""#));
-    assert!(json.contains(r#""snapshot_html":"<article>Real Product</article>""#));
-    assert!(json.contains(
-        r#""snapshot_rows":[{"key":"product-42","html":"<article>Real Product</article>"},{"key":"product-43","html":"<article>Second Product</article>"}]"#
-    ));
+    assert!(json.contains(r#""snapshot_html":"<article data-wex-node-id=\""#));
+    assert!(json.contains("Real Product</article>"));
+    assert!(json
+        .contains(r#""snapshot_rows":[{"key":"product-42","html":"<article data-wex-node-id=\""#));
+    assert!(json.contains(r#""key":"product-43""#));
+    assert!(json.contains("Second Product</article>"));
 }
 
 // Test helper: product_list_source.

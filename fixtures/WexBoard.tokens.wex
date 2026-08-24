@@ -1,0 +1,309 @@
+tokens WexBoard {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+
+  radius.1: 4px;
+  radius.2: 8px;
+
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardCard1 {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardCard2 {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardCard3 {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardCard4 {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardCard5 {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardCard6 {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardAddBacklog {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardAddReady {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardAddDoing {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}
+
+tokens WexBoardAddDone {
+  space.1: 4px;
+  space.2: 8px;
+  space.3: 16px;
+  space.4: 24px;
+  radius.1: 4px;
+  radius.2: 8px;
+  color.primary: #2563eb;
+  color.primaryHover: #1d4ed8;
+  color.primaryText: #ffffff;
+  color.accent: #0f766e;
+  color.appBackground: #eef2f7;
+  color.surface: #ffffff;
+  color.surfaceMuted: #f8fafc;
+  color.text: #111827;
+  color.textMuted: #6b7280;
+  color.border: #d1d5db;
+  color.focus: #f59e0b;
+  color.badgeBackground: #e5e7eb;
+  color.dropBackground: #ecfeff;
+  color.labelBackground: #ccfbf1;
+  color.labelText: #115e59;
+  color.priorityBackground: #fee2e2;
+  color.priorityText: #991b1b;
+  color.shadow: rgba(15, 23, 42, 0.08);
+  color.shadowSoft: rgba(15, 23, 42, 0.10);
+}

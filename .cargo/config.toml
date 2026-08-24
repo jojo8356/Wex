@@ -1,0 +1,4 @@
+[alias]
+deploy = "run -p xtask -- deploy"
+run-dev = "run -p xtask -- run-dev"
+run-prod = "run -p xtask -- run-prod"
