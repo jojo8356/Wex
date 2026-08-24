@@ -1,0 +1,69 @@
+{
+  "Client Component": {
+    "prefix": "wex-comp",
+    "body": [
+      "client component ${1:ComponentName}(${2:props}: ${3:PropsType}) {",
+      "  view {",
+      "    ${0:article() {",
+      "      text(\"Hello Wex\")",
+      "    \\}}",
+      "  }",
+      "}"
+    ],
+    "description": "Create a new Wex client component"
+  },
+  "Page": {
+    "prefix": "wex-page",
+    "body": [
+      "page ${1:PageName} {",
+      "  state ${2:count}: ${3:Int} = ${4:0}",
+      "",
+      "  view {",
+      "    ${0:section {",
+      "      h1 -> text(\"${1:PageName}\")",
+      "    \\}}",
+      "  }",
+      "}"
+    ],
+    "description": "Create a new Wex page"
+  },
+  "SEO": {
+    "prefix": "wex-seo",
+    "body": [
+      "seo ${1:PageName} {",
+      "  title: \"${2:Title}\"",
+      "  description: \"${3:Description}\"",
+      "  canonical: \"${4:https://example.com}\"",
+      "  lang: \"${5:fr}\"",
+      "  image: \"${6:https://example.com/og.png}\"",
+      "  sitemap: \"/sitemap-index.xml\"",
+      "}"
+    ],
+    "description": "Create Wex SEO metadata block"
+  },
+  "Tokens": {
+    "prefix": "wex-tokens",
+    "body": [
+      "tokens ${1:PageName} {",
+      "  space.1: 4px;",
+      "  space.2: 8px;",
+      "  space.3: 16px;",
+      "  color.primary: #2563eb;",
+      "  color.text: #111827;",
+      "}"
+    ],
+    "description": "Create Wex design tokens block"
+  },
+  "Style Scoped": {
+    "prefix": "wex-style",
+    "body": [
+      "style scoped {",
+      "  ${1:selector} {",
+      "    display: ${2:grid};",
+      "    gap: token(${3:space.2});",
+      "  }",
+      "}"
+    ],
+    "description": "Create a scoped style block"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "name": "wex-language-support",
+  "displayName": "Wex Language Support",
+  "description": "Official syntax highlighting and language support for Wex",
+  "version": "0.1.0",
+  "publisher": "wex-lang",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "keywords": [
+    "wex",
+    "wasm",
+    "frontend",
+    "compiler",
+    "syntax"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "wex",
+        "aliases": [
+          "Wex",
+          "wex"
+        ],
+        "extensions": [
+          ".wex"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "wex",
+        "scopeName": "source.wex",
+        "path": "./syntaxes/wex.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "wex",
+        "path": "./snippets/wex.json"
+      }
+    ]
+  }
+}

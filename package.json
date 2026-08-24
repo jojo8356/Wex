@@ -10,7 +10,8 @@
     "benchmark:browser:wex": "node _bmad-output/benchmark-runs/lazy-host-adapter-loading-2026-08-06/harness/collect-browser-metrics.mjs --runs 2",
     "benchmark:official": "node benchmarks/official/run-official-benchmarks.mjs",
     "test:playwright:wexboard": "node tests/playwright/wex-app-test-runner.mjs --spec tests/playwright/wexboard.playwright.json",
-    "test:playwright:wexboard:acceptance": "node tests/playwright/wex-app-test-runner.mjs --spec tests/playwright/wexboard.acceptance.playwright.json"
+    "test:playwright:wexboard:acceptance": "node tests/playwright/wex-app-test-runner.mjs --spec tests/playwright/wexboard.acceptance.playwright.json",
+    "test:editors": "python3 tests/editors/test_syntax_engines.py"
   },
   "devDependencies": {
     "playwright": "^1.55.0"

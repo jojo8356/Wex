@@ -1,0 +1,15 @@
+# Configuration Helix pour Wex (.wex)
+# À placer ou fusionner dans ~/.config/helix/languages.toml
+
+[[language]]
+name = "wex"
+scope = "source.wex"
+injection-regex = "wex"
+file-types = ["wex"]
+roots = ["wex-project.json", "wex.json", "Cargo.toml"]
+comment-token = "//"
+indent = { tab-width = 2, unit = "  " }
+
+[[grammar]]
+name = "wex"
+source = { git = "https://github.com/wex-lang/tree-sitter-wex", rev = "main" }
