@@ -30,7 +30,10 @@
   }
 
   function value(event) {
-    return event && event.target && "value" in event.target ? String(event.target.value) : "";
+    if (event && event.target && "value" in event.target) {
+      return String(event.target.value);
+    }
+    return "";
   }
 
   function patchValueFor() {
