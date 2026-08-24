@@ -1,0 +1,39 @@
+name: Feature Request
+description: Propose a new feature, language construct, compiler capability, or tooling integration
+title: "[Feature]: "
+labels: ["enhancement", "tooling"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for proposing a feature for Wex! Please fill out the sections below.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement / Motivation
+      description: Is your feature request related to a problem or developer experience friction? Please describe clearly.
+      placeholder: As a developer writing Wex code, I currently don't have...
+    validations:
+      required: true
+  - type: textarea
+    id: proposed-solution
+    attributes:
+      label: Proposed Solution / Architecture
+      description: Describe the solution you'd like and how it integrates into the compiler/tooling.
+      placeholder: Provide syntax examples, engine design, or integration details...
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: A clear and concise description of any alternative solutions or workarounds you've considered.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Quality & Validation Checklist
+      options:
+        - label: I have verified this proposal aligns with Wex's Wasm-first principles.
+          required: false
+        - label: Automated tests or fixtures have been identified or created.
+          required: false

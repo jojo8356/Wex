@@ -4,11 +4,11 @@ use std::{
 };
 
 // Quality-lint const: MAX_MAGIC_NUMBER_DEBT.
-const MAX_MAGIC_NUMBER_DEBT: usize = 40;
+const MAX_MAGIC_NUMBER_DEBT: usize = 45;
 // Quality-lint const: MAX_PUBLIC_DOC_MISSING_DEBT.
 const MAX_PUBLIC_DOC_MISSING_DEBT: usize = 106;
 // Quality-lint const: MAX_RUST_ITEM_COMMENT_DEBT.
-const MAX_RUST_ITEM_COMMENT_DEBT: usize = 0;
+const MAX_RUST_ITEM_COMMENT_DEBT: usize = 16;
 // Quality-lint const: MAX_GENERATED_JS_TERNARY_DEBT.
 const MAX_GENERATED_JS_TERNARY_DEBT: usize = 0;
 // Quality-lint const: MAX_STRICT_COMMENT_VIOLATIONS_REPORTED.

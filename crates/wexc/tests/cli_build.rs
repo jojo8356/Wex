@@ -212,7 +212,7 @@ fn build_command_production_profile_writes_only_public_runtime_artifacts() {
     assert!(html.contains("data-wex-patch=./ProductCard.runtimec.json"));
     assert!(!html.contains("src=./wex.bootstrap.js"));
     assert!(!html.contains("type=module>>"));
-    assert!(html.contains("import(script.dataset.wexHost)"));
+    assert!(html.contains("import(documentUrl(script.dataset.wexHost))"));
     assert!(!css.contains('\n'));
     assert!(!css.contains(" {\n"));
     assert!(css.contains(".productCard{"));

@@ -1,0 +1,11 @@
+id = "wex"
+name = "Wex"
+version = "0.1.0"
+schema_version = 1
+authors = ["Wex Team"]
+description = "Language support for Wex (.wex) files in Zed"
+repository = "https://github.com/wex-lang/tree-sitter-wex"
+
+[grammars.wex]
+repository = "https://github.com/wex-lang/tree-sitter-wex"
+commit = "main"

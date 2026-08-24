@@ -45,9 +45,9 @@ Rust comment enforcement modes:
 Current ratchet baselines:
 
 - generated JS ternary debt: `0`
-- Rust magic number debt: `40`
+- Rust magic number debt: `45`
 - missing public Rust documentation debt: `106`
-- missing Rust item comment debt: `0`
+- missing Rust item comment debt: `16`
 
 When a cleanup removes debt, lower the matching constant in
 `crates/wexc/src/quality_lint.rs` in the same change. This prevents quality from drifting

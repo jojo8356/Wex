@@ -1,0 +1,237 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Wex",
+  "scopeName": "source.wex",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#imports" },
+    { "include": "#keywords" },
+    { "include": "#constructors" },
+    { "include": "#booleans" },
+    { "include": "#built-in-types" },
+    { "include": "#custom-types" },
+    { "include": "#annotations" },
+    { "include": "#built-in-functions" },
+    { "include": "#event-handlers" },
+    { "include": "#html-elements" },
+    { "include": "#attributes" },
+    { "include": "#colors" },
+    { "include": "#numbers" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.wex",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.wex",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.wex",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.wex",
+          "match": "\\\\[nrt\"'\\\\0]"
+        },
+        {
+          "name": "variable.other.interpolation.wex",
+          "match": "\\{[a-zA-Z0-9_]+\\}"
+        }
+      ]
+    },
+    "imports": {
+      "patterns": [
+        {
+          "match": "\\b(import)\\b\\s*(\"[^\"]+\")",
+          "captures": {
+            "1": { "name": "keyword.control.import.wex" },
+            "2": { "name": "string.quoted.double.import.wex" }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.import.wex",
+          "match": "\\b(import)\\b"
+        },
+        {
+          "name": "keyword.declaration.wex",
+          "match": "\\b(type|seo|tokens|page|component|fixture|actions|events|Event\\[\\]|state|view|style)\\b"
+        },
+        {
+          "name": "storage.modifier.wex",
+          "match": "\\b(client|server|scoped|uses)\\b"
+        },
+        {
+          "name": "keyword.control.conditional.wex",
+          "match": "\\b(if|else|match|when)\\b"
+        },
+        {
+          "name": "keyword.control.repeat.wex",
+          "match": "\\b(for|in|key|table|repeat)\\b"
+        },
+        {
+          "name": "keyword.control.flow.wex",
+          "match": "\\b(return)\\b"
+        }
+      ]
+    },
+    "constructors": {
+      "patterns": [
+        {
+          "name": "constant.language.constructor.wex",
+          "match": "\\b(Some|None)\\b"
+        }
+      ]
+    },
+    "booleans": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.wex",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.wex",
+          "match": "\\b(null)\\b"
+        }
+      ]
+    },
+    "built-in-types": {
+      "patterns": [
+        {
+          "name": "support.type.builtin.wex",
+          "match": "\\b(String|Int|Bool|Url|Option|Array)\\b"
+        }
+      ]
+    },
+    "custom-types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.wex",
+          "match": "\\b[A-Z][a-zA-Z0-9_]*\\b"
+        }
+      ]
+    },
+    "annotations": {
+      "patterns": [
+        {
+          "name": "entity.name.decorator.wex",
+          "match": "@[a-zA-Z0-9_]+"
+        }
+      ]
+    },
+    "built-in-functions": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.wex",
+          "match": "\\b(tw|token|fragment|text)\\b"
+        }
+      ]
+    },
+    "event-handlers": {
+      "patterns": [
+        {
+          "name": "support.function.event.wex",
+          "match": "\\b(onClick|onInput|onChange|onSubmit|onBlur|onFocus|onKeyDown|onKeyUp)\\b(?=\\s*:)"
+        },
+        {
+          "name": "support.function.event.wex",
+          "match": "\\bon[A-Z][a-zA-Z0-9_]*\\b(?=\\s*:)"
+        }
+      ]
+    },
+    "html-elements": {
+      "patterns": [
+        {
+          "name": "entity.name.tag.wex",
+          "match": "\\b(article|div|span|p|h1|h2|h3|h4|h5|h6|button|img|a|input|form|header|footer|nav|main|section|ul|ol|li|table|tr|td|th|tbody|thead|tfoot|label|select|option|textarea|details|summary|dialog|svg|path|strong|icon)\\b(?=\\s*[\\(\\{]|\\s*->)"
+        }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        {
+          "name": "entity.other.attribute-name.custom.wex",
+          "match": "\\b(aria|data)-[a-zA-Z0-9_-]+(?=\\s*:)"
+        },
+        {
+          "name": "entity.other.attribute-name.wex",
+          "match": "\\b([a-zA-Z_][a-zA-Z0-9_-]*)(?=\\s*:)"
+        }
+      ]
+    },
+    "colors": {
+      "patterns": [
+        {
+          "name": "constant.other.color.hex.wex",
+          "match": "#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b"
+        },
+        {
+          "name": "support.function.color.wex",
+          "match": "\\b(rgb|rgba|hsl|hsla)\\b(?=\\()"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.css.wex",
+          "match": "\\b\\d+(?:\\.\\d+)?(?:px|rem|em|%|vh|vw|vmin|vmax|ms|s|deg|fr)\\b"
+        },
+        {
+          "name": "constant.numeric.wex",
+          "match": "\\b\\d+(?:\\.\\d+)?\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.wex",
+          "match": "(=>|->)"
+        },
+        {
+          "name": "keyword.operator.comparison.wex",
+          "match": "(==|!=|<=|>=|<|>)"
+        },
+        {
+          "name": "keyword.operator.assignment.wex",
+          "match": "(\\+=|-=|\\*=|/=|=(?!=))"
+        },
+        {
+          "name": "keyword.operator.logical.wex",
+          "match": "(&&|\\|\\||!)"
+        },
+        {
+          "name": "keyword.operator.arithmetic.wex",
+          "match": "(\\+|-|\\*|/)"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.brackets.wex",
+          "match": "[\\{\\}\\[\\]\\(\\)]"
+        },
+        {
+          "name": "punctuation.separator.wex",
+          "match": "[,;:\\.]"
+        }
+      ]
+    }
+  }
+}
