@@ -12,7 +12,8 @@
     "test:playwright:wexboard": "node tests/playwright/wex-app-test-runner.mjs --spec tests/playwright/wexboard.playwright.json",
     "test:playwright:wexboard:acceptance": "node tests/playwright/wex-app-test-runner.mjs --spec tests/playwright/wexboard.acceptance.playwright.json",
     "test:editors": "python3 tests/editors/test_syntax_engines.py",
-    "install:nvim": "python3 scripts/install_neovim.py"
+    "install:nvim": "python3 scripts/install_neovim.py",
+    "preview": "python3 scripts/preview_syntax.py"
   },
   "devDependencies": {
     "playwright": "^1.55.0"
